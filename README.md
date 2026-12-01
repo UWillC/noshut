@@ -59,12 +59,14 @@ The current version is a set of Markdown templates. There is no guided setup yet
 | `knowledge/constraints.md` | Change management rules, maintenance windows, prohibited actions |
 | `knowledge/runbooks.md` | Repeatable procedures in a fixed RB-xxx format |
 
-The `knowledge/` folder also holds two early role prompt drafts (a coordinator and a network co-pilot). They will be replaced by a single `CLAUDE.md` role template in v0.1.
+The working rules live in `CLAUDE.md` at the repository root. Claude Code reads it automatically when you start `claude` in this folder.
 
-### Roles
+### Roles and rules (`CLAUDE.md`)
 
 - **Coordinator**: turns your requests into prioritized work and clear change briefs, and tells you which knowledge file is missing information.
 - **Network co-pilot**: the technical side. Design reviews, change plans, troubleshooting playbooks and automation ideas, always constrained by your knowledge files.
+
+Every role starts its first answer with a one-line scope statement. Facts about your network come only from your knowledge files (`knowledge/local/` wins over the templates); anything else is marked `[UNVERIFIED]`, and nothing is saved to auto-memory. Change plans cover one phase at a time, list actions as step | command | verification | rollback, and end with a gate: send back the output of a check before the next phase. Scratch work goes through `TMP/` (inbox) and `DRAFTS/` (work in progress), both ignored by git, before it lands in `PROJECTS/`.
 
 ## What the assistant does and does not do
 
@@ -88,13 +90,13 @@ Everything it produces is text for you to review and apply yourself.
 **Never commit `knowledge/` filled with real data.** Keep the tracked templates generic, and put your real environment in places git ignores:
 
 - `knowledge/local/`: your filled copies of the templates (ignored)
+- `TMP/` and `DRAFTS/`: scratch and work in progress (ignored)
 - any file ending in `.local.md`, for example `network_env.local.md` or `CLAUDE.local.md` (ignored)
 
 Before you push anything, check with `git status` that no real hostnames, IP addresses, site names or credentials are staged.
 
 ## Roadmap / coming in v0.1
 
-- `CLAUDE.md` role template: coordinator and network co-pilot roles, zero-hallucination rules (unknowns marked `[UNVERIFIED]`), one change phase at a time with a check before the next.
 - Guided `setup`: an interview that asks about your vendors, platforms, versions, tools and constraints, and writes your local knowledge files for you.
 - Masking of sensitive names (sites, hosts, customers, VLAN names, IP addresses) before they reach the assistant.
 - Generic runbooks written from scratch with documentation-only addresses.
