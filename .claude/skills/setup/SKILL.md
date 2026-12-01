@@ -89,20 +89,21 @@ Ask for the shape of the network, not a full diagram. Never ask for individual h
 The template lists common prohibitions. Read them out as suggestions; include only the ones the engineer confirms.
 
 **Step 7. Masking (optional)** (→ `knowledge/local/masking-map.local.md`, only if the engineer wants it)
-1. Do they want sensitive names masked in answers and files (CLAUDE.md section 8)? If no, skip this step.
+1. Do they want sensitive names masked in answers and files (CLAUDE.md section 8)? If no, say once: "Without a masking map, later answers will quote the real names and addresses from your knowledge/local/ files. You can add a map any time (knowledge/masking.md)." Then skip the rest of this step.
 2. Which categories: site, hostname, customer, VLAN name, public address, and optionally private address, domain, person, circuit, serial, ASN (see `knowledge/masking.md` section 2).
-3. If they want, offer to start the map with the names they already gave in this interview that fall into those categories, numbered per `knowledge/masking.md` section 3. Show the list (category and code, the engineer knows their own values) and add it only after the engineer approves, and only after `git check-ignore -q knowledge/local/masking-map.local.md` exits 0. If a map already exists, only append, never renumber.
+3. If they want, offer to start the map with the names they already gave in this interview that fall into those categories, numbered per `knowledge/masking.md` section 3. Show the list (category and code, the engineer knows their own values). Do not write the map here: approved entries are written in step 8, together with the other files, after the summary. If a map already exists, only append, never renumber.
 
 ## Step 8: review and write
 
-1. Show a short summary per file: which sections are filled, how many fields are `[UNVERIFIED]`, which are `n/a`. If a masking map exists, the summary uses codes.
+1. Show a short summary per file: which sections are filled, how many fields are `[UNVERIFIED]`, which are `n/a`. If step 7 prepared map entries, list them by code and category (`knowledge/local/masking-map.local.md`). If a masking map exists, the summary uses codes.
 2. Ask: **"Write these files to knowledge/local/? (yes / change X)"**. Do not write before a yes.
-3. On yes: run `mkdir -p knowledge/local`, then run `git check-ignore -q <path>` again on every path you are about to write, one Bash call per path. Any non-zero exit: **STOP**, write nothing, explain.
+3. On yes: run `mkdir -p knowledge/local`, then run `git check-ignore -q <path>` again on every path you are about to write, one Bash call per path, including `knowledge/local/masking-map.local.md` when step 7 prepared entries. Any non-zero exit: **STOP**, write nothing, explain.
 4. Write the files. Each one:
    - starts with `<!-- Local copy written by setup on YYYY-MM-DD. Ignored by git. This file is the source of truth for this environment; knowledge/<same name> is only the template. -->`
    - keeps the template's headings and table columns, so later answers can cite sections
    - contains no template example values and no leftover `[PLACEHOLDER]` brackets: every field is a real answer, `[UNVERIFIED]`, `n/a` or `[REDACTED]`
-5. `knowledge/local/runbooks.md` gets the RB-xxx format and an **empty index**:
+5. If step 7 prepared map entries, write them to `knowledge/local/masking-map.local.md` now: create it from the skeleton in `knowledge/masking.md` section 4, or append to the existing map without renumbering.
+6. `knowledge/local/runbooks.md` gets the RB-xxx format and an **empty index**:
 
    ```markdown
    # RUNBOOKS
@@ -117,7 +118,7 @@ The template lists common prohibitions. Read them out as suggestions; include on
    ```
 
    If the engineer mentioned procedures they repeat, list them under `## Candidates` as plain titles, without IDs, for a later session.
-6. Finish with:
+7. Finish with:
    - the list of files written
    - the top 5 `[UNVERIFIED]` items worth filling first, each with its file and section
    - how to check that nothing is staged: `git status --porcelain` should not list `knowledge/local/`

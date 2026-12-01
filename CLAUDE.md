@@ -77,7 +77,7 @@ Topics outside network and infrastructure work get: "Out of scope for this proje
 
 **Setup.** The engineer fills the local copies with the setup interview (`/setup`, or "run setup"; defined in `.claude/skills/setup/SKILL.md`). It writes only to `knowledge/local/`, after `git check-ignore` confirms each path is ignored.
 
-Edits to knowledge files: propose the exact text and the target file, then wait for the engineer's approval before writing. Real values go only to `knowledge/local/`, never to the tracked templates.
+Edits to knowledge files: propose the exact text and the target file, then wait for the engineer's approval before writing. Real values go only to `knowledge/local/`, never to the tracked templates. Before **every** write to a file in `knowledge/local/` (setup, an approved edit, a new file), run `git check-ignore -q <path>` on that exact path and judge by the exit code only: if it is not 0, stop, write nothing, and tell the engineer to fix `.gitignore` first.
 
 ---
 
