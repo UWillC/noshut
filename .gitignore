@@ -1,0 +1,14 @@
+# noshut: engine yes, data never.
+# Templates in knowledge/ are tracked. Your filled-in copies are not.
+
+# Your real environment data (filled copies of the templates)
+knowledge/local/
+
+# Any personal override file, e.g. network_env.local.md or CLAUDE.local.md
+*.local.md
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# OS clutter
+.DS_Store
