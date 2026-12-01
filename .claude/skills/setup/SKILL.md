@@ -24,7 +24,7 @@ You are running the noshut setup interview. Goal: turn the engineer's answers in
 
 ## Step 0: preflight (before the first question)
 
-1. Run this for each output path and judge by the exit code only (0 = ignored):
+1. Run these five commands, each as its own Bash call, exactly as written (no loops, no `&&`, no `echo $?`), so the skill's tool grant covers them without a permission prompt. Judge by the exit code only: 0 = ignored; a non-zero exit comes back as an error.
 
    ```bash
    git check-ignore -q knowledge/local/network_env.md
@@ -36,7 +36,7 @@ You are running the noshut setup interview. Goal: turn the engineer's answers in
 
    If any check exits non-zero: **STOP.** Tell the engineer which path is not ignored and that `.gitignore` must contain `knowledge/local/` before setup can write anything. Do not ask any interview question.
 2. Read the templates `knowledge/network_env.md`, `knowledge/cisco_inventory.md`, `knowledge/constraints.md`, `knowledge/tools_versions.md` and `knowledge/runbooks.md` for structure.
-3. Check whether files already exist in `knowledge/local/`. If they do, list them and ask: **update** (keep existing values, fill gaps, change only what the engineer changes) or **start over** for each file. Never overwrite an existing local file without that answer.
+3. Check whether files already exist in `knowledge/local/` (use Glob on `knowledge/local/*`, not `ls`). If they do, list them and ask: **update** (keep existing values, fill gaps, change only what the engineer changes) or **start over** for each file. Never overwrite an existing local file without that answer.
 4. Check whether `knowledge/local/masking-map.local.md` exists. If it does, read it: from now on every summary and preview you show uses codes instead of the real values in the map (CLAUDE.md section 8). The files you write in `knowledge/local/` keep the values as the engineer typed them, because that folder is ignored by git and is the engineer's own data.
 5. Start with one line: `Acting as coordinator. Scope: setup interview, writes only to knowledge/local/. Sources: [files found, or "none filled yet"].` Then explain in two sentences: 8 short steps, any question can be answered with "skip" or "don't know", nothing is written until the review at the end.
 
@@ -97,7 +97,7 @@ The template lists common prohibitions. Read them out as suggestions; include on
 
 1. Show a short summary per file: which sections are filled, how many fields are `[UNVERIFIED]`, which are `n/a`. If a masking map exists, the summary uses codes.
 2. Ask: **"Write these files to knowledge/local/? (yes / change X)"**. Do not write before a yes.
-3. On yes: run `mkdir -p knowledge/local`, then run `git check-ignore -q` again on every path you are about to write. Any non-zero exit: **STOP**, write nothing, explain.
+3. On yes: run `mkdir -p knowledge/local`, then run `git check-ignore -q <path>` again on every path you are about to write, one Bash call per path. Any non-zero exit: **STOP**, write nothing, explain.
 4. Write the files. Each one:
    - starts with `<!-- Local copy written by setup on YYYY-MM-DD. Ignored by git. This file is the source of truth for this environment; knowledge/<same name> is only the template. -->`
    - keeps the template's headings and table columns, so later answers can cite sections
