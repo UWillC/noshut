@@ -117,6 +117,7 @@ Before you commit or share anything produced in this repo:
 ```bash
 # ~/masking-values.txt: every real value from your map, one per line, NO empty lines
 # (an empty line matches everything). Checks only tracked files, i.e. what git would publish.
+# Run it after `git add`: new files not yet added to the index are skipped.
 git ls-files -z | xargs -0 grep -niF -f ~/masking-values.txt && echo "FOUND ORIGINALS" || echo "clean"
 
 # optional: also check DRAFTS/ and PROJECTS/, which the assistant writes to
