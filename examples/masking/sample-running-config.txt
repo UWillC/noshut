@@ -1,5 +1,6 @@
 ! Invented sample for the masking test. Every name, address and secret below is fictional.
-! Addresses come from documentation ranges (RFC 5737, RFC 3849). Domains use example.net.
+! Public addresses come from documentation ranges (RFC 5737, RFC 3849), private ones from RFC 1918.
+! Domains use example.net.
 !
 hostname rvb-core-sw01
 !
@@ -7,7 +8,7 @@ ip domain name riverbend.example.net
 enable secret 9 EXAMPLE-NOT-A-REAL-HASH
 username netadmin privilege 15 secret 9 EXAMPLE-NOT-A-REAL-HASH
 !
-banner motd ^C Riverbend Campus - property of Bluefin Logistics ^C
+banner motd ^C Riverbend Campus - property of Example Freight Co ^C
 !
 vlan 110
  name FINANCE-USERS
@@ -17,7 +18,7 @@ vlan 900
  name MGMT
 !
 interface Vlan110
- description Bluefin Logistics finance floor
+ description Example Freight Co finance floor
  ip address 10.110.0.1 255.255.255.0
 !
 interface GigabitEthernet1/0/48
@@ -25,7 +26,7 @@ interface GigabitEthernet1/0/48
  switchport mode trunk
 !
 interface GigabitEthernet1/0/1
- description ISP handoff Bluefin internet
+ description ISP handoff Example Freight internet
  ip address 203.0.113.10 255.255.255.248
  ipv6 address 2001:db8:4a1::10/64
 !

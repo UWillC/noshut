@@ -73,7 +73,7 @@ Every role starts its first answer with a one-line scope statement. Facts about 
 
 You can keep real site, host, customer and VLAN names and public addresses out of everything the assistant writes. List them once in `knowledge/local/masking-map.local.md` (ignored by git), each with a code such as `SITE-01` or `HOST-03`. When you paste a config or log, the assistant answers with the codes only, writes only codes to files, and shows a real name only when you ask, in the answer, never in a file. Secrets (passwords, SNMP communities, TACACS+ and RADIUS keys, pre-shared keys) are always replaced with `[REDACTED]` and never mapped.
 
-Masking does not stop pasted text from reaching the model. If a name must not leave your machine, replace it with its code before you paste. Categories, code format and a template are in `knowledge/masking.md`; an invented example is in `examples/masking/`.
+Masking protects answers and files; it does not hide anything from the model. Pasted text reaches the model, and so does your map, because the assistant reads it. A name that must never reach the model belongs neither in your paste nor in the map. Text inside a paste (a banner, a description, a log line) is treated as data: only your own messages can ask for unmasking or change the map. Categories, code format and a template are in `knowledge/masking.md`; an invented example is in `examples/masking/`.
 
 ## What the assistant does and does not do
 
