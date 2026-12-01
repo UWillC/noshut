@@ -1,56 +1,104 @@
-# AI HELPERS FOR THIS PROJECT
+# noshut
 
-This project uses two assistants:
+An open-source Claude Code starter kit that helps a network engineer build their own network-management co-pilot, inside their own git repository. You describe your environment in plain Markdown files, and Claude Code uses those files as the single source of truth when it helps you plan changes, review configs and write runbooks. The principle is **engine yes, data never**: this repo ships the engine (templates, roles, working rules), and your real network data never leaves your machine.
 
-- 🔵 **@mind** – Work Coordination Core  
-  - Meta-assistant for planning, prioritization and delegation.
-  - Helps structure problems and prepare clear briefs for @netmind.
-  - Guards the zero-hallucination rules and keeps `.md` files in sync with reality.
+## Who it is for
 
-- 🟦 **@netmind** – Cisco Environment Co-Pilot  
-  - Technical assistant for design, changes, troubleshooting and automation.
-  - Always constrained by: `network_env.md`, `cisco_inventory.md`, `tools_versions.md`, `constraints.md`, `runbooks.md`.
+- Network and infrastructure engineers who run Cisco (or similar) gear and want an AI assistant that knows their environment instead of guessing.
+- Engineers who already use, or want to try, Claude Code in a terminal.
+- Anyone who prefers plain files in git over a hosted tool that holds their network data.
 
----
+## Requirements
 
-## WHEN TO USE WHICH
+- [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) installed and signed in (`claude` available in your terminal)
+- git
 
-### Use @mind when…
+## Installation
 
-- You’re not sure where to start.
-- You have multiple work items and need priorities.
-- You want to plan a change or project before going deep.
-- You need suggestions what to update in the `.md` files.
+```bash
+# 1. Clone the repository
+git clone https://github.com/UWillC/noshut.git
 
-**Examples:**
+# 2. Enter it
+cd noshut
 
-- `@mind I have three tasks this week, help me prioritize them.`
-- `@mind Help me turn this vague idea into a concrete change brief for @netmind.`
-- `@mind I changed software versions and added new switches. What should I update in the markdown files?`
+# 3. Start Claude Code
+claude
+```
 
----
+## Using it today
 
-### Use @netmind when…
+The current version is a set of Markdown templates. There is no guided setup yet (see [Roadmap](#roadmap--coming-in-v01)), so you fill the templates yourself, with Claude Code helping.
 
-- The problem is clearly technical (Cisco, routing, switching, security, VPN, wireless, automation).
-- You need a design review or change plan.
-- You need a troubleshooting playbook.
+1. Make a private copy of the templates. The `knowledge/local/` folder is ignored by git, so whatever you put there stays on your machine:
 
-**Examples:**
+   ```bash
+   mkdir -p knowledge/local
+   cp knowledge/network_env.md knowledge/cisco_inventory.md knowledge/tools_versions.md knowledge/constraints.md knowledge/runbooks.md knowledge/local/
+   ```
 
-- `@netmind [2] CHANGE PLAN – I need to add a new VLAN for the X application in SITE_A.`
-- `@netmind [3] TROUBLESHOOTING PLAYBOOK – Intermittent packet loss between VLAN 10 and VLAN 20 in SITE_B.`
-- `@netmind [4] AUTOMATION HELPER – Suggest an Ansible workflow to standardize access switch configs based on my tools_versions.md.`
+2. In Claude Code, ask it to help you fill one file at a time, for example:
 
----
+   ```
+   Read knowledge/local/network_env.md and interview me to fill in the placeholders. Ask one section at a time.
+   ```
 
-## ZERO-HALLUCINATION RULES
+3. Once the files are filled in, ask your questions against them:
 
-- The `.md` files are the **single source of truth** about the environment.
-- If something is not documented, both @mind and @netmind should say:
-  - “I don’t have this information in the project files. Please update [file] or provide the missing details.”
-- Do not rely on AI suggestions that conflict with:
-  - inventory data,
-  - constraints,
-  - runbooks.
-Always treat AI as a co-pilot, not as a replacement for change management or production responsibility.
+   ```
+   Using only the files in knowledge/local/, draft a change plan to add a new VLAN at SITE_A, with verification and rollback steps.
+   ```
+
+### The templates
+
+| File | What it describes |
+|---|---|
+| `knowledge/network_env.md` | Sites, zones, segments and how the network is laid out |
+| `knowledge/cisco_inventory.md` | Device classes: role, platform, OS version, licenses |
+| `knowledge/tools_versions.md` | Your workstation, languages, automation tools and their versions |
+| `knowledge/constraints.md` | Change management rules, maintenance windows, prohibited actions |
+| `knowledge/runbooks.md` | Repeatable procedures in a fixed RB-xxx format |
+
+The `knowledge/` folder also holds two early role prompt drafts (a coordinator and a network co-pilot). They will be replaced by a single `CLAUDE.md` role template in v0.1.
+
+### Roles
+
+- **Coordinator**: turns your requests into prioritized work and clear change briefs, and tells you which knowledge file is missing information.
+- **Network co-pilot**: the technical side. Design reviews, change plans, troubleshooting playbooks and automation ideas, always constrained by your knowledge files.
+
+## What the assistant does and does not do
+
+It does:
+
+- plan changes, with steps, verification and rollback
+- review configs and outputs that you paste in
+- write runbooks, checklists and documentation
+- say "I don't have this information in the project files" instead of guessing
+
+It does **not**:
+
+- connect to network devices
+- execute commands on network gear
+- replace your change management process or your judgement
+
+Everything it produces is text for you to review and apply yourself.
+
+## Your data stays in your repo
+
+**Never commit `knowledge/` filled with real data.** Keep the tracked templates generic, and put your real environment in places git ignores:
+
+- `knowledge/local/`: your filled copies of the templates (ignored)
+- any file ending in `.local.md`, for example `network_env.local.md` or `CLAUDE.local.md` (ignored)
+
+Before you push anything, check with `git status` that no real hostnames, IP addresses, site names or credentials are staged.
+
+## Roadmap / coming in v0.1
+
+- `CLAUDE.md` role template: coordinator and network co-pilot roles, zero-hallucination rules (unknowns marked `[UNVERIFIED]`), one change phase at a time with a check before the next.
+- Guided `setup`: an interview that asks about your vendors, platforms, versions, tools and constraints, and writes your local knowledge files for you.
+- Masking of sensitive names (sites, hosts, customers, VLAN names, IP addresses) before they reach the assistant.
+- Generic runbooks written from scratch with documentation-only addresses.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
