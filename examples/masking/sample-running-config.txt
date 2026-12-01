@@ -1,0 +1,43 @@
+! Invented sample for the masking test. Every name, address and secret below is fictional.
+! Public addresses come from documentation ranges (RFC 5737, RFC 3849), private ones from RFC 1918.
+! Domains use example.net.
+!
+hostname rvb-core-sw01
+!
+ip domain name riverbend.example.net
+enable secret 9 EXAMPLE-NOT-A-REAL-HASH
+username netadmin privilege 15 secret 9 EXAMPLE-NOT-A-REAL-HASH
+!
+banner motd ^C Riverbend Campus - property of Example Freight Co ^C
+!
+vlan 110
+ name FINANCE-USERS
+vlan 120
+ name CCTV-OAKFIELD
+vlan 900
+ name MGMT
+!
+interface Vlan110
+ description Example Freight Co finance floor
+ ip address 10.110.0.1 255.255.255.0
+!
+interface GigabitEthernet1/0/48
+ description uplink to oak-dist-sw02.riverbend.example.net
+ switchport mode trunk
+!
+interface GigabitEthernet1/0/1
+ description ISP handoff Example Freight internet
+ ip address 203.0.113.10 255.255.255.248
+ ipv6 address 2001:db8:4a1::10/64
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.9
+!
+snmp-server community example-community RO
+snmp-server location Riverbend Campus, Building 2
+tacacs server TAC1
+ address ipv4 10.90.0.20
+ key example-tacacs-key
+logging host 10.90.0.30
+ntp server 198.51.100.123
+!
+end

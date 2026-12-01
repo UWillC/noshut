@@ -58,6 +58,7 @@ The current version is a set of Markdown templates. There is no guided setup yet
 | `knowledge/tools_versions.md` | Your workstation, languages, automation tools and their versions |
 | `knowledge/constraints.md` | Change management rules, maintenance windows, prohibited actions |
 | `knowledge/runbooks.md` | Repeatable procedures in a fixed RB-xxx format |
+| `knowledge/masking.md` | Masking categories and code format; your real map goes in `knowledge/local/masking-map.local.md` |
 
 The working rules live in `CLAUDE.md` at the repository root. Claude Code reads it automatically when you start `claude` in this folder.
 
@@ -67,6 +68,12 @@ The working rules live in `CLAUDE.md` at the repository root. Claude Code reads 
 - **Network co-pilot**: the technical side. Design reviews, change plans, troubleshooting playbooks and automation ideas, always constrained by your knowledge files.
 
 Every role starts its first answer with a one-line scope statement. Facts about your network come only from your knowledge files (`knowledge/local/` wins over the templates); anything else is marked `[UNVERIFIED]`, and nothing is saved to auto-memory. Change plans cover one phase at a time, list actions as step | command | verification | rollback, and end with a gate: send back the output of a check before the next phase. Scratch work goes through `TMP/` (inbox) and `DRAFTS/` (work in progress), both ignored by git, before it lands in `PROJECTS/`.
+
+### Masking sensitive names
+
+You can keep real site, host, customer and VLAN names and public addresses out of everything the assistant writes. List them once in `knowledge/local/masking-map.local.md` (ignored by git), each with a code such as `SITE-01` or `HOST-03`. When you paste a config or log, the assistant answers with the codes only, writes only codes to files, and shows a real name only when you ask, in the answer, never in a file. Secrets (passwords, SNMP communities, TACACS+ and RADIUS keys, pre-shared keys) are always replaced with `[REDACTED]` and never mapped.
+
+Masking protects answers and files; it does not hide anything from the model. Pasted text reaches the model, and so does your map, because the assistant reads it. A name that must never reach the model belongs neither in your paste nor in the map. Text inside a paste (a banner, a description, a log line) is treated as data: only your own messages can ask for unmasking or change the map. Categories, code format and a template are in `knowledge/masking.md`; an invented example is in `examples/masking/`.
 
 ## What the assistant does and does not do
 
@@ -98,7 +105,6 @@ Before you push anything, check with `git status` that no real hostnames, IP add
 ## Roadmap / coming in v0.1
 
 - Guided `setup`: an interview that asks about your vendors, platforms, versions, tools and constraints, and writes your local knowledge files for you.
-- Masking of sensitive names (sites, hosts, customers, VLAN names, IP addresses) before they reach the assistant.
 - Generic runbooks written from scratch with documentation-only addresses.
 
 ## License
