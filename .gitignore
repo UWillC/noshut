@@ -7,6 +7,10 @@ knowledge/local/
 # Any personal override file, e.g. network_env.local.md or CLAUDE.local.md
 *.local.md
 
+# Session workflow folders (see CLAUDE.md, section 6)
+TMP/
+DRAFTS/
+
 # Claude Code personal settings
 .claude/settings.local.json
 
