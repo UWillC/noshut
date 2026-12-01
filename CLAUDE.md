@@ -73,6 +73,10 @@ Topics outside network and infrastructure work get: "Out of scope for this proje
 | `knowledge/runbooks.md` | Repeatable procedures in RB-xxx format |
 | `knowledge/masking.md` | Masking categories, code format, how to add an entry (the real map lives in `knowledge/local/masking-map.local.md`) |
 
+**Local copy wins.** For each file above, if `knowledge/local/<same name>` exists, that local file is the source of truth for the engineer's environment and the tracked template is only a pattern for its structure. Read the local file first and cite it by path. Fall back to the template only for structure, never for facts. If no local copy exists, the facts are `[UNVERIFIED]` and you can suggest running setup.
+
+**Setup.** The engineer fills the local copies with the setup interview (`/setup`, or "run setup"; defined in `.claude/skills/setup/SKILL.md`). It writes only to `knowledge/local/`, after `git check-ignore` confirms each path is ignored.
+
 Edits to knowledge files: propose the exact text and the target file, then wait for the engineer's approval before writing. Real values go only to `knowledge/local/`, never to the tracked templates.
 
 ---
@@ -145,8 +149,8 @@ Goal: the engineer's real site, host, customer and VLAN names, public addresses 
 **In answers and files:**
 
 - Use only codes and `[REDACTED]`. Never quote the original, not in a table, a code block, a diff, a commit message or a file name.
-- Write nothing that holds an original to `TMP/`, `DRAFTS/`, `PROJECTS/`, the knowledge files or any other file. The engineer's own input files in `TMP/` are theirs; do not copy their content elsewhere unmasked.
-- The **only** file that may hold originals is `knowledge/local/masking-map.local.md`. Add the `(new)` entries to it only after the engineer approves, and only after `git check-ignore -q knowledge/local/masking-map.local.md` exits with code 0 (path ignored). Judge by the exit code, not by printed output. If the check fails, stop and tell the engineer to fix `.gitignore` first.
+- Write nothing that holds an original to `TMP/`, `DRAFTS/`, `PROJECTS/`, the tracked templates in `knowledge/` or any other file, except the `knowledge/local/` files named in the next rule. The engineer's own input files in `TMP/` are theirs; do not copy their content elsewhere unmasked.
+- The **only** files that may hold originals are `knowledge/local/masking-map.local.md` and the knowledge files in `knowledge/local/` that the engineer filled (by hand or through setup), because they are the engineer's own data and git ignores them. When you read them, mask their values like any other input: answers and every other file still use codes. Add the `(new)` entries to the map only after the engineer approves, and only after `git check-ignore -q knowledge/local/masking-map.local.md` exits with code 0 (path ignored). Judge by the exit code, not by printed output. If the check fails, stop and tell the engineer to fix `.gitignore` first.
 - Codes are stable. Never renumber, reuse or reassign a code; a retired value keeps its code, marked retired.
 - Commands in change plans use the codes too (`hostname HOST-03`). The engineer swaps them back on their side before applying. Any action table or command block that contains a code or an address stand-in starts with a comment line such as `! swap HOST-03, PUBIP-01 before applying`, so it cannot be pasted onto a device unchanged.
 

@@ -26,28 +26,31 @@ cd noshut
 claude
 ```
 
-## Using it today
+Then, inside Claude Code, type:
 
-The current version is a set of Markdown templates. There is no guided setup yet (see [Roadmap](#roadmap--coming-in-v01)), so you fill the templates yourself, with Claude Code helping.
+```
+/setup
+```
 
-1. Make a private copy of the templates. The `knowledge/local/` folder is ignored by git, so whatever you put there stays on your machine:
+(or just say `run setup`). The setup interview asks about your vendors, platforms and versions, topology in general terms, tools, maintenance windows and change rules, one short step at a time. Any question can be answered with "skip" or "don't know": unknowns are written as `[UNVERIFIED]`, never guessed. It never asks for passwords or keys. Nothing is written until you approve a summary at the end.
 
-   ```bash
-   mkdir -p knowledge/local
-   cp knowledge/network_env.md knowledge/cisco_inventory.md knowledge/tools_versions.md knowledge/constraints.md knowledge/runbooks.md knowledge/local/
-   ```
+### Where your answers go
 
-2. In Claude Code, ask it to help you fill one file at a time, for example:
+Setup writes your own copies of the templates to `knowledge/local/`: `network_env.md`, `cisco_inventory.md`, `constraints.md`, `tools_versions.md` and `runbooks.md` (with an empty RB-xxx index). That folder is ignored by git, and setup checks it with `git check-ignore` before writing anything; if the check fails, it stops. The tracked templates in `knowledge/` stay generic. When a local copy exists, the assistant treats it as the source of truth and the template only as a pattern.
 
-   ```
-   Read knowledge/local/network_env.md and interview me to fill in the placeholders. Ask one section at a time.
-   ```
+Check that nothing is staged:
 
-3. Once the files are filled in, ask your questions against them:
+```bash
+git status --porcelain   # knowledge/local/ must not appear
+```
 
-   ```
-   Using only the files in knowledge/local/, draft a change plan to add a new VLAN at SITE_A, with verification and rollback steps.
-   ```
+Then ask your first question, for example:
+
+```
+Plan an NTP change for the core switches.
+```
+
+To redo one part later, run `/setup tools` (or another section name). You can also edit the files in `knowledge/local/` by hand.
 
 ### The templates
 
@@ -104,7 +107,6 @@ Before you push anything, check with `git status` that no real hostnames, IP add
 
 ## Roadmap / coming in v0.1
 
-- Guided `setup`: an interview that asks about your vendors, platforms, versions, tools and constraints, and writes your local knowledge files for you.
 - Generic runbooks written from scratch with documentation-only addresses.
 
 ## License
