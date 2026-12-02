@@ -2,7 +2,7 @@
 
 Generic, vendor-level procedures that ship with noshut. They are written from scratch for no particular network: every hostname is invented, every address comes from documentation ranges (IPv4 `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` from RFC 5737, IPv6 `2001:db8::/32` from RFC 3849), and every secret is a placeholder such as `<your-secret>`.
 
-They are starting points, not your procedure. Copy one into `knowledge/local/` (or a `*.local.md` file), adapt it to the platforms and versions in your own inventory, and test it in a lab before you rely on it. The assistant treats these files like any other general vendor knowledge: useful structure, never a fact about your environment.
+They are starting points, not your procedure. Copy one into `knowledge/local/` (or a `*.local.md` file), adapt it to the platforms and versions in your own inventory, and test it in a lab before you rely on it. The assistant treats these files like any other general vendor knowledge: useful structure, never a fact about your environment (`CLAUDE.md`, section 4).
 
 ## Index
 
@@ -15,7 +15,7 @@ Planned: RB-002 IOS / IOS XE upgrade, RB-003 management VLAN and SSH, RB-004 NTP
 ## Numbering
 
 - `RB-001` to `RB-099` are reserved for the generic runbooks in this folder.
-- Number your own runbooks (in `knowledge/local/runbooks.md` or `*.local.md` files) from `RB-100` up, so a shipped runbook and one of yours never share an ID.
+- Number your own runbooks (in `knowledge/local/runbooks.md` or `*.local.md` files) from `RB-100` up, so a shipped runbook and one of yours never share an ID. The same rule is in `knowledge/runbooks.md`, the setup skill and `CLAUDE.md` section 4.
 - An ID is never reused. A runbook that is replaced stays in the index, marked `Retired`, with a pointer to its successor.
 - File name: `RB-NNN-short-slug.md`, lowercase slug with hyphens.
 
@@ -34,6 +34,7 @@ Every runbook in this folder uses the same sections, in this order. RB-001 is th
 ## Conventions
 
 - Placeholders in square brackets (`[HOSTNAME]`, `[IMAGE_FILE]`) are values you supply. Secrets use angle brackets (`<your-secret>`) and are never written down for real.
-- Every command block that contains a placeholder or a documentation address starts with a line such as `! swap [HOSTNAME], 192.0.2.10 before applying`, so it cannot be pasted onto a device unchanged.
+- Every command block that contains a placeholder or a documentation address starts with a line such as `! swap [HOSTNAME], 192.0.2.10 before applying`. The line is a reminder, not a block: `!` is a comment in IOS, so a pasted block still runs every line that has no placeholder.
+- Blocks with destructive commands (`delete`, `write erase`, `erase`, `reload`, `factory-reset`) are typed one command at a time, never pasted. They say so in a line above the block and in a `! destructive: type one command at a time, do not paste` line inside it. Pasted lines would land as answers to the confirmation prompts.
 - `[VERIFY]` marks a command, keyword or behavior that differs between platforms or releases. Check it against `show version`, the release notes or the vendor configuration guide for your exact release before you use it.
 - Commands are written for a console or SSH session that you run. The assistant never connects to devices (see `CLAUDE.md`, section 1).

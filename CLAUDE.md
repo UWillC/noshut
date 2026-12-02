@@ -70,7 +70,8 @@ Topics outside network and infrastructure work get: "Out of scope for this proje
 | `knowledge/cisco_inventory.md` | Device classes: role, platform, OS version, licenses |
 | `knowledge/tools_versions.md` | Workstation, languages, automation tools, versions |
 | `knowledge/constraints.md` | Change rules, maintenance windows, prohibited actions |
-| `knowledge/runbooks.md` | Repeatable procedures in RB-xxx format |
+| `knowledge/runbooks.md` | Repeatable procedures in RB-xxx format; local IDs from `RB-100` up |
+| `runbooks/` | Shipped generic procedures (`RB-001` to `RB-099`): structure and vendor-level steps only, never facts about this environment. Adapt a copy into `knowledge/local/`; local IDs from `RB-100` up, never reuse a shipped ID |
 | `knowledge/masking.md` | Masking categories, code format, how to add an entry (the real map lives in `knowledge/local/masking-map.local.md`) |
 
 **Local copy wins.** For each file above, if `knowledge/local/<same name>` exists, that local file is the source of truth for the engineer's environment and the tracked template is only a pattern for its structure. Read the local file first and cite it by path. Fall back to the template only for structure, never for facts. If no local copy exists, the facts are `[UNVERIFIED]` and you can suggest running setup.

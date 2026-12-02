@@ -22,7 +22,7 @@
 
 **Does not apply to:**
 
-- Secure erasure before resale, return to the vendor (RMA) or disposal. `write erase` is not a secure wipe; see Appendix A (IOS XE `factory-reset`).
+- Secure erasure before resale, return to the vendor (RMA) or disposal. `write erase` is not a secure wipe; see Appendix A (IOS XE `factory-reset`, and what to do on classic IOS).
 - Recovering a switch whose enable secret is unknown. See Appendix B (ROMMON path).
 - Image changes or upgrades (planned as RB-002), routers, wireless controllers, Nexus (NX-OS) and non-Cisco platforms.
 
@@ -49,7 +49,7 @@
 | No usable backup | Configuration cannot be restored | Phase 1 backup, verified by size and content before any erase |
 | Answering `yes` to "Save?" at reload | Running configuration is written back, the reset does nothing | Answer `no` (step 2.4) and verify in phase 3 |
 | Boot variable points to a missing image | Switch stops in ROMMON after reload | Check `show boot` against `dir flash:` (step 1.5) before erasing |
-| Default switch left connected to production | Ports in VLAN 1, default spanning tree and DTP settings on a live network | Disconnect uplinks or keep them shut before the reload (step 2.1) |
+| Default switch left connected to production | After `write erase` and `reload` every port, uplinks included, comes up enabled (`no shutdown`) in VLAN 1 with default spanning tree and DTP settings, on a live network | Physically unplug the uplink cables before the reload (step 2.1). A `shutdown` in the running configuration does not survive `write erase` and `reload`. Check that the uplinks are still unplugged in step 2.4, at GATE 2 and in step 3.6, and reconnect them only after a baseline is applied |
 | VLAN database restored later with a high VTP revision | Can overwrite VLANs on other switches in the same VTP domain | Note the VTP mode and revision in phase 1; see section 5 |
 | Secrets and keys left in memory | A reset switch is not clean enough to leave your control | Use Appendix A for decommissioning |
 
@@ -97,10 +97,11 @@ Notes for phase 1:
 
 ### Phase 2: Erase and reload
 
-Run this phase from the console.
+Run this phase from the console. **Type the commands one at a time; never paste this block.** `delete`, `write erase` and `reload` ask for confirmation, and pasted lines would land as answers to those prompts. The `! swap` line below is a reminder only: `!` is a comment in IOS, so it blocks nothing.
 
 ```
-! swap [HOSTNAME] before applying
+! swap [UPLINK_PORTS] before applying
+! destructive: type one command at a time, do not paste
 configure terminal
  interface range [UPLINK_PORTS]
   shutdown
@@ -113,10 +114,10 @@ reload
 
 | Step | Command | Verification | Rollback |
 |---|---|---|---|
-| 2.1 | Shut the uplinks (`interface range [UPLINK_PORTS]` / `shutdown`), or unplug them | `show interfaces status` shows the uplinks as disabled or not connected | `no shutdown` on the same ports |
+| 2.1 | Shut the uplinks (`interface range [UPLINK_PORTS]` / `shutdown`), then **physically unplug the uplink cables** and label them. The `shutdown` only protects you until the reload: it lives in the running configuration and is gone after `write erase` and `reload`. | `show interfaces status` shows the uplinks as `notconnect` (not only `disabled`) | Plug the cables back in, `no shutdown` on the same ports |
 | 2.2 | `delete flash:vlan.dat` (confirm the prompts) | `dir flash:` no longer lists `vlan.dat` | Copy the phase 1 file back: `copy scp://<your-user>@192.0.2.10/[HOSTNAME]-vlan.dat flash:vlan.dat` |
 | 2.3 | `write erase` (same as `erase startup-config`; confirm the prompt) | `show startup-config` reports that the startup configuration is not present `[VERIFY]` the exact message | `copy running-config startup-config` (the running configuration is still intact until the reload) |
-| 2.4 | `show boot`, then `reload`. At "System configuration has been modified. Save? [yes/no]" answer **`no`**. Confirm the reload. | The switch starts the reload; on the console the boot messages appear | Before you confirm the reload: `copy running-config startup-config`, restore `vlan.dat` as in 2.2 |
+| 2.4 | Check once more that the uplink cables are unplugged (`show interfaces status`: uplinks `notconnect`). Then `show boot` and `reload`. At "System configuration has been modified. Save? [yes/no]" answer **`no`**. Confirm the reload. | The switch starts the reload; on the console the boot messages appear | Before you confirm the reload: `copy running-config startup-config`, restore `vlan.dat` as in 2.2 |
 
 **Point of no return: step 2.4.** After the reload the running configuration is gone. From then on, recovery means restoring the phase 1 backup (section 4).
 
@@ -125,7 +126,7 @@ Notes for phase 2:
 - Answering `yes` at "Save?" writes the running configuration back to NVRAM and undoes step 2.3. If that happens, run `write erase` again and reload.
 - On a stack, `write erase` and `reload` apply to the whole stack. Member numbers survive the reset `[VERIFY]`.
 
-> **GATE 2: after the reload, send back the console output from the end of the boot up to the first prompt. It should show the initial configuration dialog (`Would you like to enter the initial configuration dialog? [yes/no]:`).**
+> **GATE 2: after the reload, send back the console output from the end of the boot up to the first prompt. It should show the initial configuration dialog (`Would you like to enter the initial configuration dialog? [yes/no]:`). Confirm that the uplink cables are still unplugged: the switch now has every port enabled in VLAN 1.**
 
 ### Phase 3: Post-checks
 
@@ -139,6 +140,7 @@ show vlan brief
 show vtp status
 dir flash:
 show boot
+show interfaces status
 ```
 
 | Step | Command | Verification | Rollback |
@@ -148,13 +150,14 @@ show boot
 | 3.3 | `show vlan brief` | Only VLAN 1 and the default VLANs 1002 to 1005 (on platforms that still list them `[VERIFY]`) | Section 4 |
 | 3.4 | `show vtp status` | Default VTP mode, empty domain name, configuration revision 0 | Section 4 |
 | 3.5 | `dir flash:` and `show boot` | The boot image is still there; BOOT path unchanged. A new `vlan.dat` may appear once VLAN changes are made: that is expected. | n/a |
+| 3.6 | `show interfaces status` | The uplinks are `notconnect`: the cables are still unplugged | Unplug them now, before anything else |
 
 Notes for phase 3:
 
 - On IOS XE switches with Plug and Play (PnP), a switch without configuration may start PnP discovery and fill the console with messages. Stop it with `pnpa service discovery stop` `[VERIFY]` if you do not use PnP.
-- Before the switch goes back to any network, give it at least a hostname, a management address and an `enable secret <your-secret>`, or apply your standard baseline.
+- Before the switch goes back to any network, give it at least a hostname, a management address and an `enable secret <your-secret>`, or apply your standard baseline. Reconnect the uplinks only after that, and only with the uplink ports configured for their role.
 
-> **GATE 3: send back the output of `show running-config` and `show vlan brief`. The reset is done when both match the defaults above.**
+> **GATE 3: send back the output of `show running-config`, `show vlan brief` and `show interfaces status`. The reset is done when the first two match the defaults above and the uplinks are still `notconnect`.**
 
 ---
 
@@ -163,15 +166,25 @@ Notes for phase 3:
 | Where you are | What to do |
 |---|---|
 | Phase 1 | Nothing changed on the switch. Stop. |
-| Phase 2, before you confirm the reload in step 2.4 | `copy running-config startup-config`; if `vlan.dat` was deleted, copy it back from the backup; `no shutdown` on the uplinks. Verify with `show startup-config` and `dir flash:`. |
+| Phase 2, before you confirm the reload in step 2.4 | `copy running-config startup-config`; if `vlan.dat` was deleted, copy it back from the backup; plug the uplink cables back in and `no shutdown` on the uplinks. Verify with `show startup-config` and `dir flash:`. |
 | After the reload | Restore from the phase 1 backup over the console (steps below). |
 | Switch stops in ROMMON | The boot image or BOOT variable is wrong. Boot an image by hand from ROMMON (Appendix B, step B.2) and fix `boot system` before anything else. |
 
 **Restore after the reload:**
 
+Type these commands one at a time; the `copy` and `reload` commands ask for confirmation.
+
 ```
-! swap [HOSTNAME], [MGMT_VLAN], 192.0.2.21, 192.0.2.10 before applying
+! swap [HOSTNAME], [MGMT_VLAN], [MGMT_PORT], 192.0.2.21, 192.0.2.10 before applying
+! destructive: type one command at a time, do not paste
 configure terminal
+ vlan [MGMT_VLAN]
+ exit
+ interface [MGMT_PORT]
+  switchport mode access
+  switchport access vlan [MGMT_VLAN]
+  no shutdown
+ exit
  interface vlan [MGMT_VLAN]
   ip address 192.0.2.21 255.255.255.0
   no shutdown
@@ -181,10 +194,11 @@ copy scp://<your-user>@192.0.2.10/[HOSTNAME]-startup.cfg startup-config
 reload
 ```
 
-1. Give the switch a temporary address on a segment that reaches the backup server (the `192.0.2.21` above is an example). Where the server is on another subnet, add a default gateway too: `ip default-gateway 192.0.2.1`.
-2. Copy `vlan.dat` back first (if you backed it up), then the startup configuration.
-3. Reload and answer `no` at "Save?", so the restored startup configuration is the one that loads.
-4. Verify against phase 1: `show running-config` matches the backup, `show vlan brief` and `show vtp status` match the values you recorded.
+1. After the reset the management VLAN does not exist (`vlan.dat` was deleted), the uplinks are unplugged and no port is in that VLAN. Create the VLAN, put one access port (`[MGMT_PORT]`) into it, and connect that port with a cable to a management segment that reaches the backup server. Do not reconnect the production uplinks for this.
+2. Give the switch a temporary address in that VLAN (the `192.0.2.21` above is an example). Where the server is on another subnet, add a default gateway too: `ip default-gateway 192.0.2.1`. Check with `ping 192.0.2.10` before you copy.
+3. Copy `vlan.dat` back first (if you backed it up), then the startup configuration.
+4. Reload and answer `no` at "Save?", so the restored startup configuration is the one that loads.
+5. Verify against phase 1: `show running-config` matches the backup, `show vlan brief` and `show vtp status` match the values you recorded. Only then unplug the temporary management cable and reconnect the uplinks.
 
 Copying the backup into `running-config` instead of `startup-config` merges it with the current configuration rather than replacing it: commands in the backup are added, defaults that the backup relies on by leaving them out are not reset, and commands that depend on order can fail. Prefer `startup-config` and a reload.
 
@@ -227,9 +241,17 @@ factory-reset all
 - The command reloads the switch and can take a long time on large flash. Do not power it off while it runs.
 - Verify with the console: the switch boots to the initial configuration dialog, or to ROMMON if the image was removed. Record the result for your asset records.
 
+**Classic IOS (for example the 2960 and 3750 families).** There is no built-in secure erase. `write erase` and deleting `vlan.dat` are not enough for a switch leaving your control. Follow your disposal policy: physical destruction of the flash or the device, or a vendor or certified disposal service.
+
+**For any switch leaving your control, on any platform,** whether or not the erase could be confirmed:
+
+1. Treat the secrets that were in its configuration as exposed and rotate them: TACACS+ and RADIUS keys, SNMP communities and SNMPv3 credentials, local accounts and the enable secret if shared with other devices, routing protocol and VPN pre-shared keys.
+2. Deregister its licenses (for example Smart Licensing) so they can move to another device.
+3. Revoke the device certificates it held, and remove the device from monitoring, AAA clients and your inventory.
+
 ## Appendix B: ROMMON path (enable secret unknown, or the switch does not boot)
 
-Use this only when you cannot log in with enable rights or the switch stops in ROMMON. You need physical access and a console cable. If password recovery has been disabled with `no service password-recovery`, the switch offers to erase its configuration instead of skipping it; accept that only if you have a backup or do not need the configuration.
+Use this only when you cannot log in with enable rights or the switch stops in ROMMON, and only on equipment you own or are authorized to recover; follow your change and asset rules. You need physical access and a console cable. If password recovery has been disabled with `no service password-recovery`, the switch offers to erase its configuration instead of skipping it; accept that only if you have a backup or do not need the configuration.
 
 **B.1 Classic IOS Catalyst (for example the 2960 and 3750 families) `[VERIFY]`:**
 

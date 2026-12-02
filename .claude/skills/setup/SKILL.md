@@ -108,7 +108,7 @@ The template lists common prohibitions. Read them out as suggestions; include on
    ```markdown
    # RUNBOOKS
 
-   > Local runbooks for this environment. Format: see knowledge/runbooks.md (Purpose, Scope, Preconditions, Pre-checks, Implementation, Post-checks, Rollback, Notes).
+   > Local runbooks for this environment. Number local runbooks from RB-100; RB-001..099 are shipped in runbooks/. Format: see knowledge/runbooks.md (Purpose, Scope, Preconditions, Pre-checks, Implementation, Post-checks, Rollback, Notes), or the phased format in runbooks/README.md for changes with a point of no return.
 
    ## Index
 
@@ -117,7 +117,7 @@ The template lists common prohibitions. Read them out as suggestions; include on
    | (none yet) | | | |
    ```
 
-   If the engineer mentioned procedures they repeat, list them under `## Candidates` as plain titles, without IDs, for a later session.
+   If the engineer mentioned procedures they repeat, list them under `## Candidates` as plain titles, without IDs, for a later session. When a candidate becomes a runbook, it gets the next free ID from `RB-100` up, never one in `RB-001` to `RB-099`.
 7. Finish with:
    - the list of files written
    - the top 5 `[UNVERIFIED]` items worth filling first, each with its file and section
