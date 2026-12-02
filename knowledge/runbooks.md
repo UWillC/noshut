@@ -2,10 +2,14 @@
 
 > Each runbook describes a repeatable procedure.
 > Use a consistent structure.
+>
+> **Numbering.** Number local runbooks from `RB-100` up. `RB-001` to `RB-099` are reserved for the generic runbooks shipped in `runbooks/`. An ID is never reused.
+>
+> **Two formats.** This file shows a light structure for short procedures. For changes with a point of no return (erase, reload, upgrade), prefer the phased format in `runbooks/README.md` (phases with `Step | Command | Verification | Rollback` tables and gates); the shipped `RB-001` in `runbooks/` is the reference example.
 
 ---
 
-## RB-001 – Standard Access Switch Change
+## RB-101: Standard Access Switch Change
 
 **Purpose**
 
@@ -67,12 +71,12 @@
 
 ---
 
-## RB-002 – Adding a New VLAN End-to-End
+## RB-102: Adding a New VLAN End-to-End
 
 [Repeat the same structure: Purpose, Scope, Preconditions, Pre-checks, Implementation, Post-checks, Rollback, Notes]
 
 ---
 
-## RB-003 – Troubleshooting Loss of Connectivity to Server X
+## RB-103: Troubleshooting Loss of Connectivity to Server X
 
 [Same structure, but with richer troubleshooting steps]
