@@ -8,9 +8,9 @@
 
 ### 1.1 Main Sites
 
-- [SITE_A_NAME] – [role, e.g. Primary Data Center / HQ]
-- [SITE_B_NAME] – [role, e.g. DR Data Center / Regional Office]
-- [SITE_C_NAME] – [role, e.g. Remote site / Branch]
+- [SITE_A_NAME]: [role, e.g. Primary Data Center / HQ]
+- [SITE_B_NAME]: [role, e.g. DR Data Center / Regional Office]
+- [SITE_C_NAME]: [role, e.g. Remote site / Branch]
 
 ---
 

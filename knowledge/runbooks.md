@@ -25,7 +25,7 @@
 **Preconditions**
 
 - Approved change ticket: [required/optional].
-- In maintenance window: [yes/no – describe].
+- In maintenance window: [yes/no: describe].
 - Backups:
   - Latest config backups available in [SYSTEM_X].
 
@@ -41,9 +41,9 @@
 
 **Implementation Steps**
 
-1. [Step 1 – e.g. apply baseline config]
-2. [Step 2 – verify uplinks]
-3. [Step 3 – migrate access ports]
+1. [Step 1: e.g. apply baseline config]
+2. [Step 2: verify uplinks]
+3. [Step 3: migrate access ports]
 4. [etc.]
 
 **Post-checks**
