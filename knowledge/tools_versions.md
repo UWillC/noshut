@@ -58,7 +58,7 @@
   - Version: [version]
   - Providers: [Cisco / cloud providers / etc.]
 - Custom tools / micro-SaaS:
-  - [Tool name] – [short description, tech stack, current version]
+  - [Tool name]: [short description, tech stack, current version]
 
 ---
 

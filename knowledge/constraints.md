@@ -81,8 +81,8 @@
 ## 6. ORGANIZATIONAL LIMITATIONS (OPTIONAL)
 
 - Team capacity:
-  - [e.g. night work must be doable by 1–2 people]
+  - [e.g. night work must be doable by 1 to 2 people]
 - Skills:
-  - [e.g. no in-house expertise on technology X – avoid heavy dependency]
+  - [e.g. no in-house expertise on technology X: avoid heavy dependency]
 - Vendor/support constraints:
   - [e.g. must stay within vendor-supported code trains only]

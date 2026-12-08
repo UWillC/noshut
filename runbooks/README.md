@@ -9,8 +9,9 @@ They are starting points, not your procedure. Copy one into `knowledge/local/` (
 | ID | Title | Platform | Status |
 |---|---|---|---|
 | [RB-001](RB-001-factory-reset.md) | Factory reset of an access switch | Cisco IOS / IOS XE | Draft, not lab-tested |
+| [RB-002](RB-002-software-upgrade.md) | Software upgrade of a switch | Cisco IOS / IOS XE | Draft, not lab-tested |
 
-Planned: RB-002 IOS / IOS XE upgrade, RB-003 management VLAN and SSH, RB-004 NTP, RB-005 TACACS+.
+Planned: RB-003 management VLAN and SSH, RB-004 NTP, RB-005 TACACS+.
 
 ## Numbering
 

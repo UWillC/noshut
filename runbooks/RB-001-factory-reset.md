@@ -24,7 +24,7 @@
 
 - Secure erasure before resale, return to the vendor (RMA) or disposal. `write erase` is not a secure wipe; see Appendix A (IOS XE `factory-reset`, and what to do on classic IOS).
 - Recovering a switch whose enable secret is unknown. See Appendix B (ROMMON path).
-- Image changes or upgrades (planned as RB-002), routers, wireless controllers, Nexus (NX-OS) and non-Cisco platforms.
+- Image changes or upgrades (see RB-002), routers, wireless controllers, Nexus (NX-OS) and non-Cisco platforms.
 
 **Result.** After the reset the switch boots its existing image, has no startup configuration, has only the default VLANs, and offers the initial configuration dialog on the console.
 
@@ -232,7 +232,10 @@ Copying the backup into `running-config` instead of `startup-config` merges it w
 
 Use this instead of phase 2 when the switch leaves your control (resale, RMA, disposal). Do phase 1 first, including the backup.
 
+Run it from the console. **Type the command by hand; never paste it.** `factory-reset` asks for confirmation, and a pasted line would land as the answer to that prompt.
+
 ```
+! destructive: type one command at a time, do not paste
 factory-reset all
 ```
 
