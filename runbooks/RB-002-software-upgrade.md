@@ -56,6 +56,7 @@
 | Boot variable points to a missing or wrong file | Switch stops in ROMMON after reload | `show boot` checked against `dir flash:` before the reload (steps 2A.3, 2B.3) |
 | Configuration lost or changed by the new release | Features stop working after the upgrade | Configuration backup in phase 1, state baseline compared in phase 3 |
 | Stack members on different releases | Members do not join the stack (version mismatch) | All members listed in step 1.3; install mode upgrades all members together `[VERIFY]` for your platform |
+| Install mode left activated but not committed after the window | A running auto-abort timer reloads the switch into the old release on its own, outside the window | Timer checked after the reload (step 2A.5); `install commit` at the end of phase 3, inside the window (step 3.7) |
 | Old release removed too early | No quick way back | Keep the old image or packages until the soak period ends (phase 4) |
 
 ---
@@ -66,20 +67,27 @@ Work through the phases in order. Each phase ends with a gate: check the listed 
 
 ### Phase 1: Pre-checks, image and backup (mandatory)
 
+The `show` commands in the first block can be pasted. **Type the `copy` and `verify` commands in the second block one at a time.** `copy` asks for the remote host, file names and the password, and pasted lines would land as answers to those prompts (for example as the name of the backup file).
+
 ```
-! swap [HOSTNAME], [IMAGE_FILE], <your-user>, 192.0.2.10 before applying
 show version
 show running-config
 show switch
 show boot
 dir flash:
 show install summary
+show install rollback
 show interfaces status
 show ip interface brief
 show cdp neighbors
 show spanning-tree summary
 show etherchannel summary
 show logging
+```
+
+```
+! swap [HOSTNAME], [IMAGE_FILE], <your-user>, 192.0.2.10 before applying
+! interactive: type one command at a time, do not paste
 copy running-config scp://<your-user>@192.0.2.10/[HOSTNAME]-pre-upgrade.cfg
 copy scp://<your-user>@192.0.2.10/[IMAGE_FILE] flash:[IMAGE_FILE]
 verify /md5 flash:[IMAGE_FILE]
@@ -92,7 +100,7 @@ verify /md5 flash:[IMAGE_FILE]
 | 1.3 | `show switch` (stacks only) | Every member listed as `Ready`, with its number, priority and role; all on the same release | n/a (read-only) |
 | 1.4 | `show boot` `[VERIFY]` | BOOT path recorded: `flash:packages.conf` (install mode) or `flash:[OLD_IMAGE_FILE]` (bundle mode, classic IOS) | n/a (read-only) |
 | 1.5 | `dir flash:` (on a stack, also `dir flash-[N]:` for each member `[VERIFY]`) | Free bytes reported at the end of the listing are enough for the new image (and, in install mode, for its expanded packages) | n/a (read-only) |
-| 1.6 | `show install summary` (install mode only) | One committed release, nothing pending: no inactive or uncommitted packages left from an earlier change | n/a (read-only) |
+| 1.6 | `show install summary` and `show install rollback` (install mode only) | One committed release, nothing pending: no inactive or uncommitted packages left from an earlier change. **Write down the ID of the rollback point for the release that runs now** (`[ID]`): after the commit in step 3.7 it is the only way back to it (section 4) `[VERIFY]` the output format on your release | n/a (read-only) |
 | 1.7 | `show interfaces status`, `show ip interface brief`, `show cdp neighbors`, `show spanning-tree summary`, `show etherchannel summary`, `show logging` | State baseline saved to your workstation: ports up, neighbors, spanning tree root and port roles, port channels, recent errors. Add the protocols this switch runs (routing neighbors, HSRP or VRRP, PoE) | n/a (read-only) |
 | 1.8 | `copy running-config scp://<your-user>@192.0.2.10/[HOSTNAME]-pre-upgrade.cfg` | Copy reports bytes copied with no error; on the server the file opens and ends with `end` | n/a (no change on the switch) |
 | 1.9 | `copy scp://<your-user>@192.0.2.10/[IMAGE_FILE] flash:[IMAGE_FILE]` | Copy completes; `dir flash:` shows the file with the size listed on the vendor download page | `delete flash:[IMAGE_FILE]` (only the new file, never the running image) |
@@ -126,13 +134,14 @@ install activate
 | 2A.1 | `install add file flash:[IMAGE_FILE]` | The command ends with a success message and no error; on a stack, for every member | `install remove inactive` removes the added packages (nothing is active yet) |
 | 2A.2 | `show install summary` | The target release is listed as added and inactive; the current release is still active and committed `[VERIFY]` the state letters on your release | As 2A.1 |
 | 2A.3 | `show boot` | BOOT path is still `flash:packages.conf` | Fix with `boot system flash:packages.conf` before you go on |
-| 2A.4 | `install activate`. Confirm the reload prompt. Some releases offer an automatic rollback timer on this command (`install activate auto-abort-timer [MINUTES]`) `[VERIFY]` | The switch reloads; on the console the new release boots | Before you confirm: answer `n` and `install remove inactive`. After the reload: see GATE 2 and section 4 |
+| 2A.4 | `install activate`. Confirm the reload prompt. On many releases an activation without commit starts an **auto-abort timer by default**, and `install activate auto-abort-timer [MINUTES]` sets its length `[VERIFY]` | The switch reloads; on the console the new release boots | Before you confirm: answer `n` and `install remove inactive`. After the reload: see GATE 2A and section 4 |
+| 2A.5 | After the reload: `show install summary` | The new release is activated and not committed. Read whether an auto-abort timer is running and how much time is left `[VERIFY]` where your release shows it. When it expires, the switch reloads into the old release on its own. The time left must cover phase 3 and the commit in step 3.7 | Time left too short for phase 3: `install abort` now (section 4) and plan a longer window, rather than letting the switch reload on its own later |
 
-**Point of no return: step 2A.4.** From the reload on, the way back is `install abort` (before commit) or the install rollback (after commit), both of which reload the switch again (section 4).
+**Point of no return: step 2A.4.** From the reload on, the way back is `install abort` (before commit) or the install rollback to the ID from step 1.6 (after commit), both of which reload the switch again (section 4).
 
-Do **not** run `install commit` yet. Until the commit, `install abort` returns the switch to the release that was committed before.
+Do **not** run `install commit` yet. It comes at the end of phase 3 (step 3.7), still inside the maintenance window. Until the commit, `install abort` returns the switch to the release that was committed before.
 
-> **GATE 2A: after the reload, send back `show version` and `show install summary`. The new release must be running and listed as activated but not yet committed. If the switch does not boot, stops in ROMMON, or a stack member does not rejoin, stop and use section 4.**
+> **GATE 2A: after the reload, send back `show version` and `show install summary`. The new release must be running and listed as activated but not yet committed. State whether an auto-abort timer is running and the time left. If the switch does not boot, stops in ROMMON, or a stack member does not rejoin, stop and use section 4.**
 
 ### Phase 2B: Bundle mode and classic IOS (boots a `.bin` file)
 
@@ -156,7 +165,7 @@ reload
 | 2B.1 | `configure terminal` / `no boot system` / `boot system flash:[IMAGE_FILE]` / `boot system flash:[OLD_IMAGE_FILE]` / `end` | `show running-config \| include boot system` lists the new image first and the old image second, as a fallback if the new one fails to load `[VERIFY]` that your platform tries the next entry | `no boot system` / `boot system flash:[OLD_IMAGE_FILE]` |
 | 2B.2 | `write memory` | `show startup-config \| include boot system` matches 2B.1 | Restore the old lines as in 2B.1, `write memory` |
 | 2B.3 | `show boot` | BOOT path lists `flash:[IMAGE_FILE]` first, and that file exists in `dir flash:` | As 2B.2 |
-| 2B.4 | `reload`. If asked "System configuration has been modified. Save?", the answer is `yes` only if you are sure the running configuration is the one you want; it should already be saved in 2B.2. Confirm the reload. | The switch reloads; on the console the new image loads | Before you confirm: restore the boot lines as in 2B.2. After the reload: section 4 |
+| 2B.4 | `reload`. The configuration was saved in 2B.2, so the prompt "System configuration has been modified. Save?" should not appear. If it does, something changed after 2B.2: answer **`no`**, cancel the reload, and compare `show running-config` with `show startup-config` before you start again. Otherwise confirm the reload. | The switch reloads; on the console the new image loads | Before you confirm: restore the boot lines as in 2B.2. After the reload: section 4 |
 
 **Point of no return: step 2B.4.** From the reload on, the way back is to point the boot variable at the old image and reload again (section 4).
 
@@ -186,30 +195,58 @@ show logging
 |---|---|---|---|
 | 3.1 | `show version` | Target release running; uptime matches the reload; on a stack, every member on the target release | Section 4 |
 | 3.2 | `show switch` (stacks only) | Every member `Ready`, same numbers and roles as in step 1.3 | Section 4 |
-| 3.3 | `show install summary` (install mode) or `show boot` (bundle mode, classic IOS) | Install mode: target release active, not yet committed. Bundle mode: BOOT path starts with `flash:[IMAGE_FILE]` | Section 4 |
+| 3.3 | `show install summary` (install mode) or `show boot` (bundle mode, classic IOS) | Install mode: target release active, not yet committed; if an auto-abort timer runs, the time left still covers the rest of phase 3 and step 3.7. Bundle mode: BOOT path starts with `flash:[IMAGE_FILE]` | Section 4 |
 | 3.4 | `show interfaces status`, `show ip interface brief`, `show cdp neighbors`, `show spanning-tree summary`, `show etherchannel summary` | Same as the phase 1 baseline: same ports up, same neighbors, same root and port roles, same port channels. Every difference is explained before you go on | Section 4 |
 | 3.5 | `show logging` | No new errors, tracebacks or repeating messages since the reload. Messages about license or features not supported in the new release are a reason to stop | Section 4 |
 | 3.6 | Test the services that depend on this switch: a client on an access port, a phone or access point on PoE, the management address over SSH | Each test works as before the change | Section 4 |
 
 > **GATE 3: send back `show version`, `show interfaces status` and `show logging` and the result of your service tests. The upgrade passes when they match the phase 1 baseline.**
 
-### Phase 4: Commit and clean up (after the soak period)
-
-Wait for the soak period your change rules set (for example one business day) before this phase. Until then, keep the old release for rollback. **Type the commands one at a time; never paste this block.** `install remove inactive` and `delete` remove files and ask for confirmation.
+**Commit (install mode only, after GATE 3, still in the maintenance window).** Do not leave the switch activated but uncommitted after the window: a running auto-abort timer would reload it into the old release on its own, during working hours. Type the command by hand.
 
 ```
-! swap [OLD_IMAGE_FILE] before applying
-! destructive: type one command at a time, do not paste
 install commit
+show install summary
+```
+
+| Step | Command | Verification | Rollback |
+|---|---|---|---|
+| 3.7 | `install commit` | `show install summary` lists the target release as activated and committed, with no auto-abort timer running `[VERIFY]` | From now on, `install abort` no longer applies. The way back is `install rollback to id [ID]` with the ID from step 1.6 (section 4), while the old packages are still in `flash:` |
+
+> **GATE 3A (install mode): send back `show install summary`. The target release must be committed and no auto-abort timer running before you close the maintenance window.**
+
+### Phase 4: Clean up (after the soak period)
+
+Wait for the soak period your change rules set (for example one business day) before this phase. Until then, keep the old release in `flash:` for rollback. Use only the block for your mode. **Type the commands one at a time; never paste these blocks.** `install remove inactive` and `delete` remove files and ask for confirmation.
+
+**Install mode:**
+
+```
+! destructive: type one command at a time, do not paste
 install remove inactive
+show install summary
+dir flash:
+```
+
+**Bundle mode, classic IOS:**
+
+```
+! swap [IMAGE_FILE], [OLD_IMAGE_FILE] before applying
+! destructive: type one command at a time, do not paste
+configure terminal
+ no boot system
+ boot system flash:[IMAGE_FILE]
+ end
+write memory
+show boot
 delete flash:[OLD_IMAGE_FILE]
 ```
 
 | Step | Command | Verification | Rollback |
 |---|---|---|---|
-| 4.1 | Install mode: `install commit` | `show install summary` lists the target release as activated and committed | After the commit, only the install rollback (section 4) returns to the old release |
-| 4.2 | Install mode: `install remove inactive`. Read the list of files it offers to delete before you confirm. | `dir flash:` shows more free space; `show install summary` lists only the target release | None: the old packages are gone. Copy the old image back and install it as in phase 2A |
-| 4.3 | Bundle mode, classic IOS: `configure terminal` / `no boot system` / `boot system flash:[IMAGE_FILE]` / `end` / `write memory`, then `delete flash:[OLD_IMAGE_FILE]` | `show boot` lists only the new image; `dir flash:` no longer lists the old one | None for the deleted file: copy the old image back first |
+| 4.1 | Install mode: `install remove inactive`. Read the list of files it offers to delete before you confirm. | `dir flash:` shows more free space; `show install summary` lists only the target release | None: the old packages are gone and the rollback point from step 1.6 no longer works. Copy the old image back and install it as in phase 2A |
+| 4.2 | Bundle mode, classic IOS: `configure terminal` / `no boot system` / `boot system flash:[IMAGE_FILE]` / `end` / `write memory`, then `show boot` | `show boot` lists only the new image | Add the old image back as the second `boot system` entry |
+| 4.3 | Bundle mode, classic IOS: `delete flash:[OLD_IMAGE_FILE]` | `dir flash:` no longer lists the old image | None for the deleted file: copy the old image back first |
 
 > **GATE 4: send back `show version`, `show boot` and, in install mode, `show install summary`. The change is closed when they show only the target release, committed.**
 
@@ -221,8 +258,8 @@ delete flash:[OLD_IMAGE_FILE]
 |---|---|
 | Phase 1 | Nothing changed except a new file in `flash:`. Delete it if you stop: `delete flash:[IMAGE_FILE]`. |
 | Phase 2A, before you confirm the reload in 2A.4 | `install remove inactive` to remove the added packages. Check `show install summary`. |
-| Phase 2A or 3, after the reload, before `install commit` | `install abort`. It reloads the switch into the release that was committed before `[VERIFY]` on your release. If you set an auto-abort timer in 2A.4, it does the same when it expires. |
-| After `install commit` | Install rollback to the previous committed point: `show install rollback`, then `install rollback to committed` or `install rollback to id [ID]` `[VERIFY]` the keywords on your release. It reloads the switch. Works only while the old packages are still in `flash:` (before step 4.2). |
+| Phase 2A or 3, after the reload, before `install commit` (step 3.7) | `install abort`. It reloads the switch into the release that was committed before `[VERIFY]` on your release. An auto-abort timer may be running by default after `install activate` (step 2A.5) `[VERIFY]`; when it expires, it does the same as `install abort`. |
+| After `install commit` (step 3.7, and during the soak period) | `show install rollback`, find the rollback point with the ID you wrote down in step 1.6 (the release that ran before the upgrade), then `install rollback to id [ID]` `[VERIFY]` the keywords on your release. It reloads the switch. Do not use `install rollback to committed`: after the commit, the committed point is the new release, so it does not take you back. Works only while the old packages are still in `flash:` (before step 4.1). |
 | Phase 2B or 3, after the reload | `configure terminal` / `no boot system` / `boot system flash:[OLD_IMAGE_FILE]` / `end` / `write memory`, then `reload` (type each command by hand). Verify with `show version`. |
 | Switch stops in ROMMON | The image or the boot variable is wrong. From the `switch:` prompt, boot by hand: `boot flash:packages.conf` (install mode) or `boot flash:[OLD_IMAGE_FILE]` (bundle mode, classic IOS) `[VERIFY]` the prompt and the file system name on your model. Once the switch is up, fix `boot system` before anything else. |
 | Configuration missing or changed after the reload | Compare with the phase 1 backup. Restore missing lines by hand; avoid copying the whole backup into `running-config`, which merges rather than replaces. If the switch is unusable, roll back to the old release first, then compare again. |
@@ -252,10 +289,12 @@ After any rollback, repeat phase 3 against the phase 1 baseline and record why t
 5. File system names of stack members (`flash-[N]:`).
 6. Whether `verify /sha512` is available on your release, in addition to `verify /md5`.
 7. State letters and wording in `show install summary` on your release.
-8. Whether `install activate auto-abort-timer` is available, and its range, on your release.
+8. Whether `install activate` starts an auto-abort timer by default, its default length, where `show install summary` shows the time left, and whether `install activate auto-abort-timer` is available, with its range, on your release.
 9. Whether your platform tries the second `boot system` entry when the first image fails to load.
 10. `archive download-sw` keywords on classic IOS.
 11. Automatic upgrade of a mismatched stack member on your platform.
 12. `install abort` behavior on your release.
 13. `install rollback` keywords and rollback points on your release.
 14. ROMMON prompt, `boot` syntax and file system name on your model.
+
+**Check items 8, 12, 13 and 14 in a lab before the change window, not during it.** They are the emergency path: when something goes wrong in the window, nobody reads release notes. This runbook stays a Draft until they are tested on hardware.
