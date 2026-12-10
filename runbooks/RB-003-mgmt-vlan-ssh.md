@@ -57,8 +57,8 @@
 | Default gateway changed to the new subnet | Sessions through the old address can stop, because a Layer 2 switch has one default gateway for all its addresses | Step under console or timer (step 2.5); continue from a new session to the new address |
 | Access list on the vty lines without the network you work from | Every new SSH session is refused | Access list built and checked (`show access-lists`) before `access-class`; tested from a new session; console or timer |
 | `transport input ssh` before SSH works | Telnet refused and SSH not working: no remote access | Order: key, SSH version 2 and a successful SSH login (GATE 3) before the vty lines change in phase 4 |
-| `login local` without a local user | No new session can log in on the vty lines | User created and checked before `login local` (steps 3.5 and 3.6); first session stays open until GATE 3 |
-| Answering `yes` to "System configuration has been modified. Save?" when scheduling `reload in` | A configuration you did not mean to keep is saved, and the timer can no longer restore the old state | Answer `no` (steps 2.1 and 4.1); `write memory` only after `reload cancel` and a test from a second session |
+| `login local` without a local user | No new session can log in on the vty lines | User created and checked before `login local` (steps 3.5 and 3.6); step 3.6 under console or timer; first session stays open until GATE 3 |
+| Answering `yes` to "System configuration has been modified. Save?" when scheduling `reload in` | A configuration you did not mean to keep is saved, and the timer can no longer restore the old state | Answer `no` (steps 2.1, 3.0 and 4.1); `write memory` only after `reload cancel` and a test from a second session |
 | `access-class` or `transport input` on only part of the vty lines | Some sessions still accept telnet or skip the access list | `line vty 0 15` and the number of lines checked with `show line` (step 1.7) `[VERIFY]` |
 | RSA key replaced or removed (`crypto key generate` over an existing key, `crypto key zeroize`) | Current SSH sessions can close; clients warn about a changed host key | Done only from the console or a telnet session; existing key of 2048 bits or more is kept (step 3.3) |
 | Old address removed too early | Monitoring, syslog and backups lose the switch | Phase 5 only after the soak period and after every user of the old address has moved |
@@ -67,7 +67,7 @@
 
 ## 3. Procedure
 
-Work through the phases in order. Each phase ends with a gate: check the listed output before you go on. If an output does not match, stop and use section 4. **Keep your first session (console, or the session you started with) open until the gate of the phase passes.** Existing sessions are not closed by an access list or by `transport input`, so a session that still works proves nothing: every test in this runbook uses a **new** session.
+Work through the phases in order. Each phase ends with a gate: check the listed output before you go on. If an output does not match, stop and use section 4. **Keep your first session (console, or the session you started with) open until the gate of the phase passes.** Existing sessions are not closed by an access list or by `transport input`, so a session that still works proves nothing: every test in this runbook uses a **new** session. The spare session can itself be closed by the vty idle timeout during a long phase: keep it active (for example `show clock` every few minutes) and check that it still answers before each cut-risk step.
 
 ### Phase 1: Pre-checks and configuration backup (mandatory)
 
@@ -101,8 +101,8 @@ copy running-config scp://<your-user>@192.0.2.10/[HOSTNAME]-pre-mgmt.cfg
 |---|---|---|---|
 | 1.1 | `show version` | Record model, release and, on a stack, the members. Note whether `algorithm-type scrypt` is likely available on this release `[VERIFY]` | n/a (read-only) |
 | 1.2 | `show running-config` | Captured to your workstation | n/a (read-only) |
-| 1.3 | `show vtp status`, `show vlan brief` | VTP mode recorded. In VTP client mode the switch cannot create VLANs: create `[MGMT_VLAN]` on the VTP server, or stop `[VERIFY]` for your VTP version. Record whether `[MGMT_VLAN]` exists already | n/a (read-only) |
-| 1.4 | `show interfaces trunk` | **The allowed VLAN list on `[UPLINK_IF]` written down exactly** (`[BASELINE_VLAN_LIST]`). It is the only way to repair the trunk if the allowed list gets replaced. If the uplink is a port channel, `[UPLINK_IF]` is the `Port-channel` interface, not a member port | n/a (read-only) |
+| 1.3 | `show vtp status`, `show vlan brief` | VTP mode recorded. In VTP client mode the switch cannot create VLANs: create `[MGMT_VLAN]` on the VTP server, or stop. In server mode, a VLAN created here appears on every switch in the VTP domain: go on only if your design wants that, otherwise stop. In transparent mode the VLAN stays local `[VERIFY]` for your VTP version. Record whether `[MGMT_VLAN]` exists already | n/a (read-only) |
+| 1.4 | `show interfaces trunk`, `show running-config interface [UPLINK_IF]` | **The allowed VLAN list on `[UPLINK_IF]` written down exactly** (`[BASELINE_VLAN_LIST]`), copied from the `switchport trunk allowed vlan` lines of the running configuration: `show interfaces trunk` shows ranges and wraps long lists. No such line means all VLANs are allowed; write that down too. It is the only way to repair the trunk if the allowed list gets replaced. If the uplink is a port channel, `[UPLINK_IF]` is the `Port-channel` interface, not a member port | n/a (read-only) |
 | 1.5 | `show ip interface brief`, `show ip default-gateway` or `show ip route` `[VERIFY]` | The current management path recorded: interface (`[OLD_MGMT_IF]`, often `Vlan1`), address (`[OLD_MGMT_IP]`) and default gateway (`[OLD_GATEWAY]`). Confirm that `ip routing` is off (`show running-config \| include ip routing` returns nothing): this runbook is for Layer 2 switches | n/a (read-only) |
 | 1.6 | `show ip ssh`, `show crypto key mypubkey rsa` | Whether SSH is already on, its version, and whether an RSA key exists and its size | n/a (read-only) |
 | 1.7 | `show running-config \| section line vty`, `show line` | Every vty line range listed (`0 4`, `5 15` or more) with its current `transport input`, `login` and `access-class` `[VERIFY]` the number of vty lines on your platform | n/a (read-only) |
@@ -162,7 +162,7 @@ configure terminal
 |---|---|---|---|
 | 2.1 | Remote only: `reload in [MINUTES]` (answer `no` to "Save?", then confirm), `show reload` | `show reload` reports the scheduled reload and the time left | `reload cancel` |
 | 2.2 | `vlan [MGMT_VLAN]` / `name [MGMT_VLAN_NAME]` | `show vlan brief` lists the VLAN as `active` | `no vlan [MGMT_VLAN]` (only if it did not exist in step 1.3) |
-| 2.3 | **Cut risk.** `interface [UPLINK_IF]` / `switchport trunk allowed vlan add [MGMT_VLAN]` | `show interfaces trunk`: the allowed list on `[UPLINK_IF]` is `[BASELINE_VLAN_LIST]` plus `[MGMT_VLAN]`, nothing removed. The VLAN shows as allowed, active and forwarding on the uplink | `switchport trunk allowed vlan remove [MGMT_VLAN]`. If the list was replaced: `switchport trunk allowed vlan [BASELINE_VLAN_LIST]` from the console (section 4) |
+| 2.3 | **Cut risk.** `interface [UPLINK_IF]` / `switchport trunk allowed vlan add [MGMT_VLAN]` | `show interfaces trunk`: the allowed list on `[UPLINK_IF]` is `[BASELINE_VLAN_LIST]` plus `[MGMT_VLAN]`, nothing removed. The VLAN shows as allowed, active and forwarding on the uplink | `switchport trunk allowed vlan remove [MGMT_VLAN]`, only if `[MGMT_VLAN]` was not already allowed in the baseline (with "all VLANs" or a VLAN that was already there, `remove` would change user traffic: leave the line as it is). If the list was replaced: `switchport trunk allowed vlan [BASELINE_VLAN_LIST]` from the console (section 4) |
 | 2.4 | `interface Vlan[MGMT_VLAN]` / `description Management` / `ip address 192.0.2.21 255.255.255.0` / `no shutdown` | `show ip interface brief \| include Vlan` lists `Vlan[MGMT_VLAN]` with `192.0.2.21`, `up` / `up`. `ping 192.0.2.1` from the switch succeeds (the gateway is in the same subnet, so this works before step 2.5) | `interface Vlan[MGMT_VLAN]` / `shutdown` / `no ip address`, then `no interface Vlan[MGMT_VLAN]` |
 | 2.5 | **Cut risk.** `ip default-gateway 192.0.2.1` | `show ip default-gateway` `[VERIFY]` shows `192.0.2.1`. From an administrator host in `198.51.100.0/24`, `ping 192.0.2.21` succeeds. Record whether the old address `[OLD_MGMT_IP]` still answers: if it does not, continue from a new session to `192.0.2.21` | `ip default-gateway [OLD_GATEWAY]` |
 | 2.6 | After GATE 2. Remote path: `reload cancel`, `show reload`, then `write memory` (type each one by hand). Console path: `write memory` | `show reload` reports no reload scheduled; `write memory` ends with `[OK]` | Before `write memory`: rollback column of each step. After it: section 4 |
@@ -178,7 +178,16 @@ Notes for phase 2:
 
 ### Phase 3: SSH version 2 and the local user
 
-Nothing in this phase closes an existing path: telnet and the old address keep working. Phase 3 needs no reload timer, but **keep your first session open until GATE 3 passes**, because step 3.6 changes how new vty sessions log in.
+Telnet and the old address keep working in this phase, but step 3.6 (`login local`) changes how every new vty session logs in, telnet included. It is a cut-risk step: **keep your first session open until GATE 3 passes**, and on the remote path run the whole phase under a reload timer.
+
+**Remote only:** schedule the reload timer first, exactly as in step 2.1. The configuration was saved in step 2.6, so the "Save?" question should not appear; if it does, answer `no`.
+
+```
+! swap [MINUTES] before applying
+! destructive: type one command at a time, do not paste
+reload in [MINUTES]
+show reload
+```
 
 ```
 ! swap [HOSTNAME] before applying
@@ -217,7 +226,10 @@ configure terminal
 show running-config | include username
 ```
 
+Then the vty login. **Type it by hand**: it changes how every new session logs in.
+
 ```
+! destructive: type one command at a time, do not paste
 configure terminal
  line vty 0 15
   login local
@@ -226,13 +238,15 @@ configure terminal
 
 | Step | Command | Verification | Rollback |
 |---|---|---|---|
+| 3.0 | Remote only: `reload in [MINUTES]` (answer `no` to "Save?", then confirm), `show reload` | `show reload` reports the scheduled reload; the time left covers the phase and GATE 3 | `reload cancel` |
 | 3.1 | `hostname [HOSTNAME]` (keep the current name if it is already right) | The prompt shows `[HOSTNAME]` | `hostname` with the old name |
 | 3.2 | `ip domain-name example.net` (use your own domain) `[VERIFY]` some IOS XE releases write it as `ip domain name` | `show running-config \| include domain` shows the domain. A hostname and a domain name are needed before an RSA key can be generated | `no ip domain-name example.net` |
 | 3.3 | `crypto key generate rsa modulus 3072` (only if needed, see above) | `show crypto key mypubkey rsa` shows a key with the new size. 2048 bits is the minimum; 3072 is the recommendation here `[VERIFY]` the largest size and the time it takes on your platform. ECDSA host keys (`crypto key generate ec keysize 256`) are an option on some releases `[VERIFY]` | A new key has no simple undo. If SSH misbehaves, log in from the console or telnet and generate it again |
 | 3.4 | `ip ssh version 2` / `ip ssh time-out 60` / `ip ssh authentication-retries 3` | `show ip ssh` reports SSH enabled, version 2.0, timeout 60 and 3 retries | `no ip ssh version` (back to the default), `no ip ssh time-out`, `no ip ssh authentication-retries` |
-| 3.5 | `username [ADMIN_USER] privilege 15 algorithm-type scrypt secret <your-secret>` `[VERIFY]` | `show running-config \| include username` shows `[ADMIN_USER]` with `secret 9` and a hash, never the secret in clear text. If the release has no `algorithm-type`, stop and check which hash types it supports: do not fall back to a clear-text or type 7 `password` | `no username [ADMIN_USER]` |
-| 3.6 | `line vty 0 15` / `login local` | `show running-config \| section line vty` shows `login local` on every vty range from step 1.7. New sessions now ask for the local user. Your current session stays open | `line vty 0 15` / `login` (back to the old line login from step 1.7) |
+| 3.5 | `username [ADMIN_USER] privilege 15 algorithm-type scrypt secret <your-secret>` `[VERIFY]` | `show running-config \| include username` shows `[ADMIN_USER]` with `secret 9` and a hash, never the secret in clear text. If the release has no `algorithm-type`, stop and check which hash types it supports: do not fall back to a clear-text or type 7 `password`. The hash does not prove that you typed the secret you meant: only the login in step 3.7 does, so the first session stays open until then | `no username [ADMIN_USER]` |
+| 3.6 | **Cut risk.** `line vty 0 15` / `login local` | `show running-config \| section line vty` shows `login local` on every vty range from step 1.7. New sessions now ask for the local user. Your current session stays open | `line vty 0 15` / `login` (back to the old line login from step 1.7) |
 | 3.7 | From an administrator host in `198.51.100.0/24`, open a **new** session: `ssh -l [ADMIN_USER] 192.0.2.21` | Login works, the prompt ends with `#` (privilege 15). Telnet still works at this point | Close the new session and check steps 3.3 to 3.6 |
+| 3.8 | After GATE 3. Remote path: `reload cancel`, `show reload`, then `write memory` (type each one by hand). Console path: `write memory` | No reload scheduled; `write memory` ends with `[OK]` | Before `write memory`: rollback column of 3.1 to 3.6. After it: section 4 |
 
 Notes for phase 3:
 
@@ -241,7 +255,7 @@ Notes for phase 3:
 - `enable secret`: with `privilege 15` the user lands in privileged mode, so this runbook does not need one. If the configuration has an `enable password` line (clear text or type 7), plan its replacement with an `enable algorithm-type scrypt secret` `[VERIFY]` as a separate change.
 - `service password-encryption` turns clear-text passwords into type 7, which is reversible obfuscation, not encryption. It does not protect a `password` line; a `secret` line with type 9 does.
 
-> **GATE 3: send back `show ip ssh` (SSH enabled, version 2.0) and `show running-config | section line vty`, and confirm that a new SSH session as `[ADMIN_USER]` to 192.0.2.21 from 198.51.100.0/24 logs in. The first session or the console is still open. Then `write memory`.**
+> **GATE 3: send back `show ip ssh` (SSH enabled, version 2.0) and `show running-config | section line vty`, and confirm that a new SSH session as `[ADMIN_USER]` to 192.0.2.21 from 198.51.100.0/24 logs in. The first session or the console is still open. Only then cancel the timer (remote path) and save (step 3.8).**
 
 ### Phase 4: Restrict the vty lines: access list, SSH only, telnet off
 
@@ -285,8 +299,8 @@ show running-config | section line vty
 | Step | Command | Verification | Rollback |
 |---|---|---|---|
 | 4.1 | Remote only: `reload in [MINUTES]` (answer `no` to "Save?", then confirm), `show reload` | The reload is scheduled; time left covers the phase and GATE 4 | `reload cancel` |
-| 4.2 | `ip access-list standard [MGMT_ACL]` / `permit 198.51.100.0 0.0.0.255` / `deny any log` | `show access-lists [MGMT_ACL]` lists exactly these two entries. The network you work from is inside the permit. Keep the permit as narrow as your administrators' network: one subnet, not a summary of the whole company | `no ip access-list standard [MGMT_ACL]` |
-| 4.3 | **Cut risk.** `line vty 0 15` / `access-class [MGMT_ACL] in` | `show running-config \| section line vty` shows the `access-class` on every vty range | `line vty 0 15` / `no access-class [MGMT_ACL] in` |
+| 4.2 | `ip access-list standard [MGMT_ACL]` / `permit 198.51.100.0 0.0.0.255` / `deny any log` | `show access-lists [MGMT_ACL]` lists exactly the entries you typed, with `deny any log` last. The network you work from is inside the permit. Keep the permit as narrow as your administrators' network: one subnet, not a summary of the whole company. If a tool from prerequisite 6 logs in to the switch itself (for example a backup server at 192.0.2.10 that pulls the configuration over SSH, or a monitoring host), add `permit host` for it before `deny any log`, and move any tool that still uses telnet to SSH before this phase | `no ip access-list standard [MGMT_ACL]` |
+| 4.3 | **Cut risk.** `line vty 0 15` / `access-class [MGMT_ACL] in` | `show running-config \| section line vty` shows the `access-class` on every vty range | `line vty 0 15` / `no access-class [MGMT_ACL] in` (on the Appendix A path: `no access-class [MGMT_ACL] in vrf-also`) |
 | 4.4 | **Cut risk.** `transport input ssh` | Same output shows `transport input ssh` on every vty range | `line vty 0 15` / `transport input` with the value recorded in step 1.7 |
 | 4.5 | `exec-timeout 10 0` | Same output shows the timeout | `exec-timeout` with the old value, or `no exec-timeout` |
 | 4.6 | From an administrator host in `198.51.100.0/24`, open a **new** session: `ssh -l [ADMIN_USER] 192.0.2.21` | Login works. `show access-lists [MGMT_ACL]` shows the permit counter going up | Rollback column of 4.3 and 4.4 from your spare session or the console |
@@ -297,6 +311,7 @@ show running-config | section line vty
 Notes for phase 4:
 
 - `access-class` and `transport input` act on new sessions. Your current session stays open even if it would now be refused, so only the new session in step 4.6 tells you the change works.
+- The vty access list only filters sessions to the switch. Copies the switch starts itself, such as `copy running-config scp://...` to 192.0.2.10, are outgoing connections and are not affected.
 - Telnet sends the login and everything after it in clear text. After this phase, the only remote way in is SSH from the administrators' network.
 - The old address `[OLD_MGMT_IP]` still accepts SSH from the permitted network until phase 5, because the access list is on the vty lines, not on an interface.
 - The `password` line under `line vty`, if any, is no longer used once `login local` is set. Remove it as a separate cleanup after the soak period.
@@ -335,7 +350,7 @@ show ip interface brief
 | Phase 1 | Nothing changed on the switch. |
 | Phase 2 to 4, session alive, configuration not saved yet | Undo the steps with the rollback column of each table, newest step first. On the remote path, `reload cancel` only after the switch is back to the phase 1 state, so the timer protects you while you undo. |
 | Phase 2 to 4, cut off, reload timer running | Wait for the timer. The switch reloads with the startup configuration, which is the state before the phase. Nobody answers `yes` to a save question in the meantime. Then repeat phase 1 checks before you try again. |
-| Cut off, no timer, console available | From the console: `line vty 0 15` / `no access-class [MGMT_ACL] in` / `transport input ssh telnet` (temporary, only to get back in), and `ip default-gateway [OLD_GATEWAY]` if step 2.5 cut the old path. Then find the cause before you try again. |
+| Cut off, no timer, console available | From the console: `line vty 0 15` / `no access-class [MGMT_ACL] in` (or `no access-class [MGMT_ACL] in vrf-also` on the Appendix A path) / `transport input ssh telnet` (temporary, only to get back in), and `ip default-gateway [OLD_GATEWAY]` if step 2.5 cut the old path. Then find the cause before you try again. |
 | Cut off, no timer, no console | No remote way back: someone has to go to the switch. This is the case the runbook forbids (section 2, prerequisite 2). |
 | Trunk allowed list replaced (step 2.3 typed without `add`) | From the console: `interface [UPLINK_IF]` / `switchport trunk allowed vlan [BASELINE_VLAN_LIST]`, with the full list from step 1.4, then `switchport trunk allowed vlan add [MGMT_VLAN]`. Check `show interfaces trunk` against the baseline. |
 | After `write memory` in phase 2, 3 or 4 | Undo the lines by hand against the phase 1 backup, step by step from the rollback columns. Avoid copying the whole backup into `running-config`: it merges rather than replaces, and leaves the new lines in place. Save again when the configuration matches the backup. |
@@ -385,7 +400,7 @@ After any rollback, run the phase 1 checks again and record why the change was r
 Many Catalyst IOS XE switches have an out-of-band Ethernet management port (for example `GigabitEthernet0/0`) that sits in its own VRF, `Mgmt-vrf`, and does not switch user traffic `[VERIFY]` the port and VRF name on your model with `show ip interface brief` and `show vrf`. If you have a separate out-of-band network, you can use this port **instead of** phase 2. Phases 1, 3, 4 and 5 stay the same, with these differences:
 
 ```
-! swap 192.0.2.21, 192.0.2.1, [MGMT_ACL] before applying
+! swap 192.0.2.21, 192.0.2.1 before applying
 ! destructive: type one command at a time, do not paste
 configure terminal
  interface GigabitEthernet0/0
@@ -394,8 +409,6 @@ configure terminal
   no shutdown
  exit
  ip route vrf Mgmt-vrf 0.0.0.0 0.0.0.0 192.0.2.1
- line vty 0 15
-  access-class [MGMT_ACL] in vrf-also
  end
 ```
 
@@ -404,7 +417,7 @@ configure terminal
 | A.1 | `show vrf`, `show running-config interface GigabitEthernet0/0` | The port is already in `Mgmt-vrf`. If it is not, `vrf forwarding` removes any address it has: check before you type it | n/a (read-only) |
 | A.2 | Address and `no shutdown` on the port | `show ip interface brief` shows the port `up` / `up` with `192.0.2.21`; `ping vrf Mgmt-vrf 192.0.2.1` succeeds | `interface GigabitEthernet0/0` / `no ip address` / `shutdown` |
 | A.3 | `ip route vrf Mgmt-vrf 0.0.0.0 0.0.0.0 192.0.2.1` | `show ip route vrf Mgmt-vrf` lists the default route | `no ip route vrf Mgmt-vrf 0.0.0.0 0.0.0.0 192.0.2.1` |
-| A.4 | In phase 4, `access-class [MGMT_ACL] in vrf-also` instead of `access-class [MGMT_ACL] in` | Without `vrf-also`, sessions that arrive in a VRF can be refused `[VERIFY]`; test with a new SSH session as in step 4.6 | `access-class [MGMT_ACL] in` |
+| A.4 | In phase 4, step 4.3 (after the access list exists and after GATE 3): `line vty 0 15` / `access-class [MGMT_ACL] in vrf-also` instead of `access-class [MGMT_ACL] in` | Without `vrf-also`, sessions that arrive in a VRF can be refused `[VERIFY]`; test with a new SSH session as in step 4.6 | `line vty 0 15` / `no access-class [MGMT_ACL] in vrf-also` |
 
 Notes for Appendix A:
 
