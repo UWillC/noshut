@@ -37,7 +37,7 @@
 
 **Prerequisites:**
 
-1. **Console access (recommended).** No step in this runbook changes how you log in, so a remote SSH session is allowed, **with one exception**: if phase 1 finds a `time-range` that controls access to the switch (an entry in the vty access list or in an access list on the management interface), the steps that change the clock or the time zone (2.2, 2.3 and 3.3) run only from the console. A clock change can open or close that entry at once.
+1. **Console access (recommended).** No step in this runbook changes how you log in, so a remote SSH session is allowed, **with one exception**: if phase 1 finds a `time-range` that controls access to the switch (an entry in the vty access list or in an access list on the management interface), the steps that change the clock or the time zone (2.2, 2.3 and **the whole of phase 3** (3.2 to 3.5; the first synchronization happens in 3.4)) run only from the console. A clock change can open or close that entry at once.
 2. **No reload timer.** This runbook does not use `reload in`. A reload does not undo a clock change: after a reload the switch takes its time from the hardware calendar, or from a default date on switches without one, which is worse than the state you started from. The protection here is the order of the steps and the console, not a timer.
 3. **Three NTP servers** reachable from the management VLAN, each configured with key ID `1`, the same algorithm and the same secret. Three, because with two servers that disagree the switch cannot tell which one is wrong. Four is better if you have them.
 4. **A reference clock** to measure the offset: a workstation that is synchronized to the same servers and shows the time in UTC.
@@ -52,7 +52,7 @@
 | Risk | Effect | Mitigation |
 |---|---|---|
 | An existing access list (for example the vty list from RB-003) edited for NTP instead of a new one | New SSH sessions are refused | A new list `[NTP_ACL]`, its name checked as unused in step 1.8; no step edits another list |
-| Clock or time zone change while a `time-range` controls access to the switch | Management access opens or closes at the moment of the change | Inventory in step 1.6; steps 2.2, 2.3 and 3.3 from the console in that case (prerequisite 1) |
+| Clock or time zone change while a `time-range` controls access to the switch | Management access opens or closes at the moment of the change | Inventory in step 1.6; steps 2.2, 2.3 and **the whole of phase 3** (3.2 to 3.5; the first synchronization happens in 3.4) from the console in that case (prerequisite 1) |
 | Clock change and scheduled actions (`reload at`, `kron`, EEM timers) | A scheduled reload or job fires early, late or twice | Inventory in step 1.6; reschedule or cancel them before step 2.3, check them again in GATE 3 |
 | Clock change and certificates | A certificate that looked valid becomes "not yet valid" or "expired", for example for HTTPS or a trustpoint | Inventory in step 1.6; check validity dates against the corrected time before step 2.3 |
 | Large offset left to NTP | The first synchronization steps the clock by an unknown amount at an unknown moment, or NTP refuses to synchronize `[VERIFY]` | Offset measured in step 1.3; above `[MAX_OFFSET]`, one planned `clock set` in step 2.3 |
@@ -60,7 +60,7 @@
 | `ntp access-group peer` without one of the servers | That server is ignored; without all of them the switch stops synchronizing | List checked before it is applied (step 4.1); GATE 4 only after several poll intervals |
 | Only one or two servers | A wrong server cannot be outvoted | Three servers (prerequisite 3) |
 | `ntp master` already on the switch | The switch serves its own clock as a time source | Found in step 1.4; stop and plan its removal as a separate change |
-| NTP key in the configuration backup | The key can be stored in clear text or in reversible type 7 form `[VERIFY]` | Store the backup as any other secret-bearing file; type the key by hand, never from a file |
+| NTP key in the configuration backup | The key can be stored in clear text or in reversible type 7 form `[VERIFY]`; `service password-encryption` does not protect it (type 7 is reversible) | Store the backup as any other secret-bearing file; type the key by hand, never from a file |
 
 ---
 
@@ -102,8 +102,8 @@ copy running-config scp://<your-user>@192.0.2.10/[HOSTNAME]-pre-ntp.cfg
 |---|---|---|---|
 | 1.1 | `show version` | Record model, release and, on a stack, the members. Note which NTP authentication algorithms the release is likely to support `[VERIFY]` | n/a (read-only) |
 | 1.2 | `show clock detail`, `show calendar` `[VERIFY]` | Record the time, the time source and whether the time is authoritative (a `*` before the time means it is not) `[VERIFY]`. Record whether the switch has a hardware calendar | n/a (read-only) |
-| 1.3 | Compare `show clock detail` with your reference clock (prerequisite 4) | **Offset written down** in seconds, with its sign. Above `[MAX_OFFSET]`: step 2.3 is needed. If the time zone is not UTC, compare in the same zone | n/a (read-only) |
-| 1.4 | `show ntp status`, `show ntp associations`, `show running-config \| include ntp\|clock\|timestamps` | Current NTP state recorded: servers (`[OLD_NTP_SERVER]` for each one without a key), keys, `ntp source`, `ntp access-group`, time zone, summer time and timestamp lines. **If `ntp master` is present, stop:** this runbook is for NTP clients | n/a (read-only) |
+| 1.3 | Compare `show clock detail` with your reference clock (prerequisite 4) | **Offset written down** in seconds, with its sign. Above `[MAX_OFFSET]`: step 2.3 is needed. If the time zone is not UTC, compare in the same zone. If the switch is synchronized (step 1.4) and the offset is still above `[MAX_OFFSET]`, the old server and your reference disagree: stop and find out which one is wrong before step 2.3 | n/a (read-only) |
+| 1.4 | `show ntp status`, `show ntp associations`, `show running-config \| include ntp\|clock\|timestamps` | Current NTP state recorded: servers (`[OLD_NTP_SERVER]` for each one without a key), key IDs and algorithms (not the key strings), `ntp source`, `ntp access-group`, time zone, summer time and timestamp lines. **If `ntp master` is present, stop:** this runbook is for NTP clients. If key ID `1` is already in use, use a free key ID everywhere in this runbook, or stop and plan the key change | n/a (read-only) |
 | 1.5 | `ping 192.0.2.11`, `ping 192.0.2.12`, `ping 192.0.2.13` | Each server answers from the switch. A ping does not prove that UDP 123 passes, GATE 3 does | n/a (read-only) |
 | 1.6 | `show time-range`, `show reload`, `show kron schedule` `[VERIFY]`, `show event manager policy registered` `[VERIFY]`, `show crypto pki certificates` | **Time-dependent features listed:** every `time-range` and the access lists that use it (`show access-lists`), any `reload at`, scheduled jobs and timers, certificates with their validity dates. Mark each one that controls access to the switch (prerequisite 1) | n/a (read-only) |
 | 1.7 | `show running-config \| section line vty`, `show ip interface brief` | Record the vty access list (do not change it) and the management interface `Vlan[MGMT_VLAN]` with its address, for example `192.0.2.21` | n/a (read-only) |
@@ -200,9 +200,9 @@ show ntp associations
 | Step | Command | Verification | Rollback |
 |---|---|---|---|
 | 3.1 | `ntp authentication-key 1 hmac-sha2-256 <your-secret>` (or `md5`) `[VERIFY]` the keyword | `show running-config \| include ntp` shows key `1` with the algorithm. The secret is not readable in clear text, or is shown in a form you treat as secret `[VERIFY]` | `no ntp authentication-key 1` |
-| 3.2 | `ntp trusted-key 1`, `ntp authenticate` | Both lines in the running configuration. `show ntp associations detail`: servers without a key are no longer selected `[VERIFY]` | `no ntp authenticate`, `no ntp trusted-key 1` |
-| 3.3 | `ntp source Vlan[MGMT_VLAN]`. From the console if a `time-range` controls access: the first synchronization can still change the clock by up to `[MAX_OFFSET]` | `show running-config \| include ntp source` shows the interface | `no ntp source` |
-| 3.4 | `ntp server 192.0.2.11 key 1 prefer`, `ntp server 192.0.2.12 key 1`, `ntp server 192.0.2.13 key 1` | Wait at least 10 minutes. `show ntp associations` lists the three servers; one is marked `*` (the server the clock follows), the others `+` (candidates) or `#` (selected); `reach` is above 0 and rising towards `377`. `show ntp status`: "Clock is synchronized", a stratum one higher than the selected server, reference `192.0.2.11` or another of the three | `no ntp server 192.0.2.11`, `no ntp server 192.0.2.12`, `no ntp server 192.0.2.13` |
+| 3.2 | `ntp trusted-key 1`, `ntp authenticate` | Both lines in the running configuration. `show ntp associations detail`: servers without a key are no longer selected `[VERIFY]` | `no ntp trusted-key 1`, `no ntp authenticate` (the switch then takes time again from servers without a key, see section 4) |
+| 3.3 | `ntp source Vlan[MGMT_VLAN]` | `show running-config \| include ntp source` shows the interface | `no ntp source` |
+| 3.4 | `ntp server 192.0.2.11 key 1 prefer`, `ntp server 192.0.2.12 key 1`, `ntp server 192.0.2.13 key 1`. From the console if a `time-range` controls access: the first synchronization can change the clock by up to `[MAX_OFFSET]` | Wait at least 10 minutes. `show ntp associations` lists the three servers; one is marked `*` (the server the clock follows), the others `+` (candidates) or `#` (selected); `reach` is above 0 and rising towards `377`. `show ntp status`: "Clock is synchronized", a stratum one higher than the selected server, reference `192.0.2.11` or another of the three | `no ntp server 192.0.2.11`, `no ntp server 192.0.2.12`, `no ntp server 192.0.2.13` |
 | 3.5 | `show ntp associations detail` | For each of the three servers the entry reads "authenticated" (or the release's equivalent) `[VERIFY]` the wording | n/a (read-only) |
 | 3.6 | After GATE 3: `write memory` | Ends with `[OK]` | Before `write memory`: rollback column of 3.1 to 3.4. After it: section 4 |
 
@@ -212,12 +212,15 @@ Notes for phase 3:
 - `x` in `show ntp associations` marks a server that disagrees with the others (a falseticker). With three servers the switch can still follow the two that agree; tell the owners of the third.
 - `ntp source` makes the switch send NTP from the management address. Servers or firewalls that only accept known clients then see `192.0.2.21` (or your address), not another interface.
 - On a stack, the active switch runs NTP for all members `[VERIFY]`.
+- Never send back or paste the `ntp authentication-key` line, in any form. If it reached a chat, a ticket or a log, treat the key as exposed and rotate it on the servers and every client.
 
 > **GATE 3: send back `show ntp status` (synchronized), `show ntp associations` (one server with `*`, `reach` above 0 for all three) and the lines of `show ntp associations detail` that show authentication for each server, and `show clock detail` (time source NTP, offset to your reference clock below one second). Then save (step 3.6).**
 
 ### Phase 4: Accept NTP only from the three servers
 
 Once any `ntp access-group` is configured, NTP access is granted only by the lists you name `[VERIFY]` this behavior on your release. A `peer` list that contains the three servers lets the switch synchronize with them and refuses NTP from every other source, including clients that would ask the switch for the time.
+
+If other devices use this switch as their NTP server (check your design and their configurations), they lose their time source at step 4.2. Point them at the NTP servers first, or stop.
 
 **Use a new access list.** Never edit the vty access list or any other existing list for NTP: a mistake there refuses SSH, not NTP.
 
@@ -252,11 +255,11 @@ configure terminal
 
 Notes for phase 4:
 
-- On some releases the `peer` list must also permit the switch's own internal clock address, for example `127.127.1.1`, or synchronization stops `[VERIFY]`. If GATE 4 fails with the three servers in the list, check this first.
+- The internal clock address `127.127.1.1` needs a `permit` in the `peer` list only on switches that run `ntp master` (out of scope here) `[VERIFY]`. If GATE 4 fails, first check that each server address in the list matches `show ntp associations` exactly. To add an entry later, give it a sequence number below the `deny any` (for example `5 permit host 192.0.2.14`), or it lands after the `deny` and never matches.
 - The `ntp access-group` list filters NTP only. It does not filter SSH and does not replace the vty access list from RB-003.
 - If a monitoring host needs to query NTP status on the switch, add it to a separate `query-only` list `[VERIFY]` the keyword, never to the `peer` list.
 
-> **GATE 4: send back `show access-lists [NTP_ACL]`, `show running-config | include ntp`, and `show ntp associations` and `show ntp status` taken at least 10 minutes after step 4.2 (still synchronized, `reach` for all three servers). Then save (step 4.4).**
+> **GATE 4: send back `show access-lists [NTP_ACL]`, `show running-config | include ntp server|ntp source|ntp access-group|ntp authenticate|ntp trusted-key|ntp update-calendar`, and `show ntp associations` and `show ntp status` taken at least 10 minutes after step 4.2 (still synchronized, `reach` for all three servers). Then save (step 4.4).**
 
 ### Phase 5: Soak, retire old servers and update the calendar
 
@@ -285,7 +288,7 @@ configure terminal
 | 5.3 | `ntp update-calendar` `[VERIFY]` the switch has a hardware calendar | After a few minutes `show calendar` matches `show clock` | `no ntp update-calendar` |
 | 5.4 | `write memory` | Ends with `[OK]` | As 5.2 and 5.3, then `write memory` |
 
-> **GATE 5: send back `show running-config | include ntp`, `show ntp status` and `show ntp associations`. The change is closed when only the three authenticated servers are configured and the switch is synchronized to one of them.**
+> **GATE 5: send back `show running-config | include ntp server|ntp source|ntp access-group|ntp authenticate|ntp trusted-key|ntp update-calendar`, `show ntp status` and `show ntp associations`. The change is closed when only the three authenticated servers are configured and the switch is synchronized to one of them.**
 
 ---
 
@@ -311,7 +314,7 @@ After any rollback, run the phase 1 checks again and record why the change was r
 
 **One planned jump, not an unplanned one.** NTP corrects small offsets gradually or with a small step. How a release reacts to a large offset at first synchronization (step at once, correct slowly, or refuse) differs `[VERIFY]`, so this runbook does not rely on it: above `[MAX_OFFSET]`, the clock is set by hand, in the window, after the time-dependent features were checked.
 
-**Authentication.** With `ntp authenticate`, the switch accepts time only from servers whose packets carry a valid key that is listed in `ntp trusted-key`. MD5 is the oldest and most widely supported algorithm and the weakest; use SHA-2 where the release and the servers support it `[VERIFY]`. Authentication proves that the packet came from a holder of the key; it does not make a wrong server right, which is why there are three.
+**Authentication.** With `ntp authenticate`, the switch accepts time only from servers whose packets carry a valid key that is listed in `ntp trusted-key`. MD5 is the oldest and most widely supported algorithm and the weakest; use SHA-2 where the release and the servers support it `[VERIFY]`. Authentication proves that the packet came from a holder of the key; it does not make a wrong server right, which is why there are three. The key is symmetric and shared by every client of the servers, so a key leaked from one switch lets someone pose as your servers to the whole fleet: never reuse it as the secret for TACACS+ or RADIUS, SNMP, `enable` or local users. `service password-encryption` does not protect it: type 7 is reversible, and IOS shows NTP keys in that form whether the service is on or not `[VERIFY]`. To rotate the key without a period without authentication, add a second key ID (`ntp authentication-key 2` with a new secret and `ntp trusted-key 2`), move the servers to `key 2`, and remove key 1 after the gate passes.
 
 **Reading `show ntp associations`.** `*` the server the clock follows, `+` candidate, `#` selected, `-` rejected as an outlier, `x` falseticker, `~` configured `[VERIFY]` the symbols on your release. `reach` is an octal register of the last eight polls: `377` means all eight answered. `st 16` means the server itself is not synchronized.
 
@@ -324,7 +327,7 @@ After any rollback, run the phase 1 checks again and record why the change was r
 1. The algorithm keywords for `ntp authentication-key` on your release (`md5`, `hmac-sha2-256`, others) and on your servers.
 2. That `ntp authenticate` stops the switch from selecting servers configured without `key`, checked in `show ntp associations detail`.
 3. The wording that shows authentication in `show ntp associations detail`.
-4. `ntp access-group` behavior once any type is configured, the `ipv4` keyword on IOS XE, and whether the `peer` list must permit the internal clock address `127.127.1.1`.
+4. `ntp access-group` behavior once any type is configured, the `ipv4` keyword on IOS XE, and whether the `peer` list must permit `127.127.1.1` when the switch is not an NTP master.
 5. How the release handles a large offset at first synchronization.
 6. `show calendar` and `ntp update-calendar` on your platform (hardware calendar or not).
 7. The default rule of `clock summer-time ... recurring` without further values.
