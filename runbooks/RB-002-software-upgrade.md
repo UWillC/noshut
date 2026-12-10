@@ -205,6 +205,7 @@ show logging
 **Commit (install mode only, after GATE 3, still in the maintenance window).** Do not leave the switch activated but uncommitted after the window: a running auto-abort timer would reload it into the old release on its own, during working hours. Type the command by hand.
 
 ```
+! type by hand: install commit, then show install summary
 install commit
 show install summary
 ```
