@@ -11,8 +11,9 @@ They are starting points, not your procedure. Copy one into `knowledge/local/` (
 | [RB-001](RB-001-factory-reset.md) | Factory reset of an access switch | Cisco IOS / IOS XE | Draft, not lab-tested |
 | [RB-002](RB-002-software-upgrade.md) | Software upgrade of a switch | Cisco IOS / IOS XE | Draft, not lab-tested |
 | [RB-003](RB-003-mgmt-vlan-ssh.md) | Management VLAN and SSH access on a switch | Cisco IOS / IOS XE | Draft, not lab-tested |
+| [RB-004](RB-004-ntp-client.md) | Authenticated NTP client on a switch | Cisco IOS / IOS XE | Draft, not lab-tested |
 
-Planned: RB-004 NTP, RB-005 TACACS+ (with `aaa new-model`).
+Planned: RB-005 TACACS+ (with `aaa new-model`).
 
 ## Numbering
 
