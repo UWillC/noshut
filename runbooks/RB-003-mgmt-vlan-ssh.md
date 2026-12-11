@@ -27,7 +27,7 @@
 - `aaa new-model`, TACACS+ or RADIUS. Turning on AAA changes login on every line, the console included, so it is a separate change with its own lockout risk: see RB-005 (planned). The local user created here is meant to become the fallback user in that runbook.
 - Switches that route (`ip routing`) beyond a default route, management on a routed port, and custom VRFs on the SVI. The dedicated management port in `Mgmt-vrf` is covered only briefly, in Appendix A.
 - User public-key login (`ip ssh pubkey-chain`), certificates, and full hardening (control-plane policing, login blocking, legal banners, HTTP server). Section 5 lists them as next steps.
-- NTP, SNMP, syslog and configuration backup targets. They need to follow the new address (phase 5), but their configuration belongs to other runbooks (NTP: RB-004, planned).
+- NTP, SNMP, syslog and configuration backup targets. They need to follow the new address (phase 5), but their configuration belongs to other runbooks (NTP: RB-004).
 - Routers, wireless controllers, Nexus (NX-OS) and non-Cisco platforms.
 
 **Result.** The switch answers SSH version 2 on `192.0.2.21` in the management VLAN, accepts new sessions only from `198.51.100.0/24`, logs refused attempts, refuses telnet, and authenticates with a local user. After the soak period, the old management address is removed. The console line is never changed.
@@ -372,7 +372,7 @@ After any rollback, run the phase 1 checks again and record why the change was r
 
 **IPv6.** The same SVI can carry an IPv6 management address, for example from `2001:db8:0:10::/64`. If you add one, the vty lines need an IPv6 access list as well (`ipv6 access-class`) `[VERIFY]`, or IPv6 sessions bypass the IPv4 list.
 
-**Next steps after this runbook:** central AAA with the local user as fallback (RB-005, planned), NTP (RB-004, planned), `no ip http server` and `no ip http secure-server` if the web interface is not used, a login banner as your policy requires, and the cleanup of the unused vty `password` line.
+**Next steps after this runbook:** central AAA with the local user as fallback (RB-005, planned), NTP (RB-004), `no ip http server` and `no ip http secure-server` if the web interface is not used, a login banner as your policy requires, and the cleanup of the unused vty `password` line.
 
 **`[VERIFY]` items in this runbook:**
 
