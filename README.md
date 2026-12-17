@@ -1,6 +1,6 @@
 # noshut
 
-An open-source Claude Code starter kit that helps a network engineer build their own network-management co-pilot, inside their own git repository. You describe your environment in plain Markdown files, and Claude Code uses those files as the single source of truth when it helps you plan changes, review configs and write runbooks. The principle is **engine yes, data never**: this repo ships the engine (templates, roles, working rules), and your real network data never leaves your machine.
+An open-source Claude Code starter kit that helps a network engineer build their own network-management co-pilot, inside their own git repository. You describe your environment in plain Markdown files, and Claude Code uses those files as the single source of truth when it helps you plan changes, review configs and write runbooks. The principle is **engine yes, data never**: this repo ships the engine (templates, roles, working rules), and your real network data stays in folders git ignores.
 
 ## Who it is for
 
@@ -108,6 +108,10 @@ Before you push anything, check with `git status` that no real hostnames, IP add
 ## Roadmap / coming in v0.1
 
 - Generic runbooks written from scratch with documentation-only addresses.
+
+## Related
+
+From the same author: [NetDevOps Micro-Tools](https://netdevops.thebackroom.ai), browser tools that generate Cisco configurations from your parameters, plus a free Cisco CLI Cheat Sheet.
 
 ## License
 
